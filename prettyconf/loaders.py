@@ -1,10 +1,10 @@
 import os
-from configparser import ConfigParser, MissingSectionHeaderError, NoOptionError
+from configparser import ConfigParser, NoOptionError
+from configparser import Error as ConfigParserError
 from pathlib import Path
 
 try:
     import boto3
-    import botocore.exceptions
 except ImportError:
     boto3 = None  # ty: ignore[invalid-assignment]
 
@@ -110,8 +110,8 @@ class IniFile(AbstractConfigurationFileLoader):
         with Path(self.filename).open() as inifile:
             try:
                 self.parser.read_file(inifile)
-            except (UnicodeDecodeError, MissingSectionHeaderError) as ex:
-                raise InvalidConfigurationFileError from ex
+            except (UnicodeDecodeError, ConfigParserError) as ex:
+                raise InvalidConfigurationFileError(f'Invalid configuration file {self.filename}') from ex
 
         if not self.parser.has_section(self.section):
             raise MissingSettingsSectionError(f'Missing [{self.section}] section in {self.filename}')
@@ -121,7 +121,7 @@ class IniFile(AbstractConfigurationFileLoader):
     def check(self):
         try:
             self._parse()
-        except (FileNotFoundError, InvalidConfigurationFileError, MissingSettingsSectionError):
+        except FileNotFoundError:
             return False
 
         return super().check()
@@ -186,7 +186,10 @@ class EnvFile(AbstractConfigurationFileLoader):
             return
 
         with Path(self.filename).open() as envfile:
-            self.configs.update(EnvFileParser(envfile).parse_config())
+            try:
+                self.configs.update(EnvFileParser(envfile).parse_config())
+            except UnicodeDecodeError as ex:
+                raise InvalidConfigurationFileError(f'Invalid configuration file {self.filename}') from ex
 
         self._initialized = True
 
@@ -358,11 +361,7 @@ class AwsParameterStore(AbstractConfigurationLoader):
         self._fetched = True
 
     def check(self):
-        try:
-            self._fetch_parameters()
-        except (botocore.exceptions.BotoCoreError, botocore.exceptions.ClientError):
-            return False
-
+        self._fetch_parameters()
         return super().check()
 
     def __repr__(self):

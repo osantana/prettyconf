@@ -1,5 +1,6 @@
 import pytest
 
+from prettyconf.exceptions import InvalidConfigurationFileError
 from prettyconf.loaders import EnvFile
 
 CACHE_URL = 'cache+memcached://foo:bar@localhost:11211/?n=1&x=2,5'
@@ -109,3 +110,11 @@ def test_fail_missing_envfile_get_item():
     config = EnvFile('does-not-exist.env')
     with pytest.raises(KeyError):
         return config['error']
+
+
+def test_fail_envfile_that_is_not_text(tmp_path):
+    envfile = tmp_path / '.env'
+    envfile.write_bytes(b'\xff\xfe\x00binary')
+
+    with pytest.raises(InvalidConfigurationFileError, match=r'\.env'):
+        return EnvFile(envfile)['error']

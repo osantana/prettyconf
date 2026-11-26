@@ -39,7 +39,8 @@ EnvFile
 .. autoclass:: prettyconf.loaders.EnvFile
 
 The ``EnvFile`` loader gets configuration from ``.env`` file. If the file
-doesn't exist, this loader will be skipped without raising any errors.
+doesn't exist, this loader will be skipped without raising any errors. A file
+that exists and is not text raises ``InvalidConfigurationFileError``.
 
 .. code-block:: text
 
@@ -89,6 +90,15 @@ IniFile
 The ``IniFile`` loader gets configuration from ``.ini`` or ``.cfg`` files. If
 the file doesn't exist, this loader will be skipped without raising any errors.
 
+A file that exists and cannot be used is an error. A syntax error raises
+``InvalidConfigurationFileError``, and a file without the ``[settings]`` section
+raises ``MissingSettingsSectionError``. You asked for that file by name, so
+looking for the setting somewhere else would hide the mistake.
+
+.. versionchanged:: 3.1.0
+    These files used to be skipped in silence, and the lookup went on to the
+    next loader or to the ``default``.
+
 
 CommandLine
 +++++++++++
@@ -137,6 +147,10 @@ This loader tries to find ``.env`` or ``*.ini|*.cfg`` files and load them with
 the :py:class:`EnvFile<prettyconf.loaders.EnvFile>` and
 :py:class:`IniFile<prettyconf.loaders.IniFile>` loaders respectively. It will
 start at the ``starting_path`` directory to look for configuration files.
+
+The search finds files by their extension, so it runs into files that belong to
+other tools, like ``tox.ini`` or ``setup.cfg``. It skips any file that does not
+parse or has no ``[settings]`` section, unlike a loader you list by name.
 
 .. warning::
     It is important to note that this loader uses the glob module internally to
@@ -222,8 +236,9 @@ AwsParameterStore
 .. autoclass:: prettyconf.loaders.AwsParameterStore
 
 The ``AwsParameterStore`` loader gets configuration from the AWS Parameter Store,
-part of AWS Systems Manager. The loader will be skipped if the parameter store is 
-unreachable (connectivity, unavailability, access permissions).
+part of AWS Systems Manager. If the parameter store cannot be reached, because
+of connectivity, unavailability or access permissions, the error ``boto3``
+raised reaches your code.
 The loader respects parameter hierarchies, performing non-recursive discoveries.
 The loader accepts AWS access secrets and region when instantiated, otherwise, it 
 will use system-wide defaults (if available).
@@ -239,3 +254,10 @@ and ``SecureString``. All types are read as strings, however, decryption of
 
     config.loaders = [AwsParameterStore(path='/api')]
     config('debug')  # will look for a parameter named "/api/debug" in the store
+
+.. versionchanged:: 3.1.0
+    The loader used to be skipped when the parameter store could not be
+    reached. With wrong credentials the application started with the
+    ``default`` of every setting and nothing reported it. If you run the same
+    code where there is no access to AWS, on your machine for example, leave
+    the loader out of ``config.loaders`` there.
