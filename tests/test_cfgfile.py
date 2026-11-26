@@ -1,5 +1,7 @@
 import pytest
 
+from prettyconf import Configuration
+from prettyconf.exceptions import InvalidConfigurationFileError, MissingSettingsSectionError
 from prettyconf.loaders import IniFile
 
 
@@ -10,7 +12,7 @@ def test_basic_config_object(inifile):
 
 
 def test_fail_no_settings_section_in_ini_file(files_path):
-    with pytest.raises(KeyError):
+    with pytest.raises(MissingSettingsSectionError, match=r'invalid_section\.ini'):
         return IniFile(files_path / 'invalid_section.ini')['some_value']
 
 
@@ -35,11 +37,38 @@ def test_skip_missing_key(inifile):
         return IniFile(inifile)['some_value']
 
 
-def test_skip_invalid_ini_file(files_path):
+def test_fail_invalid_ini_file(files_path):
     config = IniFile(files_path / 'invalid_chars.cfg')
 
-    with pytest.raises(KeyError):
+    with pytest.raises(InvalidConfigurationFileError, match=r'invalid_chars\.cfg'):
         return config['some_value']
+
+    with pytest.raises(InvalidConfigurationFileError, match=r'invalid_chars\.cfg'):
+        return 'some_value' in config
+
+
+@pytest.mark.parametrize(
+    'content',
+    [
+        '[settings]\nkey = 1\nkey = 2\n',
+        '[settings]\nkey = 1\n[settings]\nother = 2\n',
+        '[settings]\n= novalue\n',
+        'key = 1\n',
+    ],
+)
+def test_fail_ini_file_that_does_not_parse(tmp_path, content):
+    inifile = tmp_path / 'settings.ini'
+    inifile.write_text(content)
+
+    with pytest.raises(InvalidConfigurationFileError, match=r'settings\.ini'):
+        return IniFile(inifile)['key']
+
+
+def test_invalid_ini_file_does_not_fall_back_to_the_default(files_path):
+    config = Configuration(loaders=[IniFile(files_path / 'invalid_section.ini')])
+
+    with pytest.raises(MissingSettingsSectionError):
+        config('DEBUG', default='on')
 
 
 def test_default_var_format(inifile):

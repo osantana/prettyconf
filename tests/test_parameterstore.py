@@ -100,6 +100,8 @@ def test_parameter_store_access_fail(mock_boto):
     mock_boto.client.return_value.get_parameters_by_path.side_effect = BotoCoreError
     config = AwsParameterStore()
 
-    assert 'DATABASE_URL' not in config
-    with pytest.raises(KeyError):
+    with pytest.raises(BotoCoreError):
+        assert 'DATABASE_URL' not in config
+
+    with pytest.raises(BotoCoreError):
         assert config['DATABASE_URL']

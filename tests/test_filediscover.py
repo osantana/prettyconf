@@ -94,6 +94,23 @@ def test_config_file_fallback_loading_skipping_empty_settings(create_file, files
     assert discovery['SPAM'] == 'eggs'
 
 
+def test_discovery_skips_files_that_do_not_parse(tmp_path):
+    project = tmp_path / 'project'
+    project.mkdir()
+    (project / 'tox.ini').write_text('[tox]\nenvlist = py\nenvlist = pypy\n')
+    (project / 'setup.cfg').write_text('[metadata]\nname = spam\n[metadata]\nversion = 1\n')
+    (project / 'broken.cfg').write_text('[settings]\n= novalue\n')
+    (project / 'flat.ini').write_text('key = 1\n')
+    (project / '.env').write_bytes(b'\xff\xfe\x00binary')
+    settings = (tmp_path / 'settings.ini').resolve()
+    settings.write_text('[settings]\nFOO=bar')
+
+    discovery = RecursiveSearch(project, root_path=tmp_path)
+
+    assert discovery['FOO'] == 'bar'
+    assert [config_file.filename for config_file in discovery.config_files] == [str(settings)]
+
+
 def test_env_dir_wont_break_loader(files_path):
     env_directory = files_path.parent / '.env'
     env_directory.mkdir(exist_ok=True)

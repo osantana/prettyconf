@@ -1,6 +1,28 @@
 3.1.0
 =====
 
+  Backward incompatible changes:
+
+  - A loader no longer hides the reason it could not load. ``IniFile`` raises
+    ``InvalidConfigurationFileError`` for a file that does not parse and
+    ``MissingSettingsSectionError`` for a file without the ``[settings]``
+    section, and ``AwsParameterStore`` lets the ``boto3`` error through when
+    the parameter store cannot be reached. Both used to be skipped in silence:
+    with wrong AWS credentials or a typo in an ``.ini`` file the application
+    started with the ``default`` of every setting. A file that does not exist
+    is still skipped. If the same code runs where there is no access to AWS,
+    leave ``AwsParameterStore`` out of ``config.loaders`` there.
+  - ``config.eval`` raises ``InvalidConfigurationError`` for an invalid value,
+    where it used to raise the ``ValueError`` or ``SyntaxError`` of
+    ``ast.literal_eval``. Code that caught those needs to catch
+    ``InvalidConfigurationError`` instead.
+
+  Other changes:
+
+  - ``RecursiveSearch`` skips every file that does not parse. A ``tox.ini`` or
+    ``setup.cfg`` with a duplicated option, or a ``.env`` that is not text,
+    used to stop ``config()`` with an error of ``configparser`` or a
+    ``UnicodeDecodeError``.
   - Add a ``wrapper`` argument to ``config()``. It is called with the value the
     cast returned: ``config("PIN", cast=config.int, wrapper=config.secret)``.
   - Add the ``config.secret`` wrapper. It returns a ``SecretValue``, which prints
@@ -35,10 +57,7 @@
   - The casts page describes the builtin casts by what they do: return a type,
     read a format, or undo an encoding.
   - ``config.eval`` is now a cast object like the others, instead of a bare
-    function. An invalid value raises ``InvalidConfigurationError`` without the
-    value in the message, where it used to raise the ``ValueError`` or
-    ``SyntaxError`` of ``ast.literal_eval``. Code that caught those needs to
-    catch ``InvalidConfigurationError`` instead.
+    function, and its error message no longer carries the value.
   - Add namespaces: ``config["AUTH0_"]`` returns a configuration that adds the
     prefix to every name, so ``config["AUTH0_"]("TOKEN")`` reads
     ``AUTH0_TOKEN``. Namespaces can be nested and take the same arguments as
