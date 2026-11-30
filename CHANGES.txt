@@ -19,6 +19,18 @@
 
   Other changes:
 
+  - Split the loaders into sources and formats. A source knows where the
+    configuration lives (``EnvironmentSource``, ``FileSource``,
+    ``CommandLineSource``, ``ParameterStoreSource``), a format turns its
+    content into names and values (``KeyValueFormat``, ``EnvFormat``,
+    ``IniFormat``, ``JsonFormat``), and ``Loader`` joins one of each:
+    ``Loader(FileSource("secrets.json"), JsonFormat())``. Reading from a vault
+    or a new file format now takes one small class instead of a whole loader.
+    The existing loaders are built this way and keep their arguments,
+    attributes and behaviour.
+  - ``IniFile`` and ``RecursiveSearch`` skip a directory whose name ends in
+    ``.ini`` or ``.cfg``, as ``EnvFile`` already did, instead of raising
+    ``IsADirectoryError``.
   - ``RecursiveSearch`` skips every file that does not parse. A ``tox.ini`` or
     ``setup.cfg`` with a duplicated option, or a ``.env`` that is not text,
     used to stop ``config()`` with an error of ``configparser`` or a
