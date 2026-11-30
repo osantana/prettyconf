@@ -120,60 +120,128 @@ env variables.
     debug = config('debug', default=False, cast=config.boolean)  # lookups for DEBUG=[yes|no]
 
 
+.. _writing-loaders:
+
 Writing your own loader
 +++++++++++++++++++++++
 
-If you need a custom loader, you should just extend the :py:class:`AbstractConfigurationLoader<prettyconf.loaders.AbstractConfigurationLoader>`.
+A loader is made of two parts. A *source* knows where the configuration lives
+and how to fetch it. A *format* turns what the source fetched into names and
+values. ``Loader`` joins one of each, translates the names with ``var_format``
+and reads the source only once.
 
-.. autoclass:: prettyconf.loaders.AbstractConfigurationLoader
+The loaders that come with prettyconf are built this way. ``EnvFile`` is a
+``FileSource`` with an ``EnvFormat``, and ``Environment`` is an
+``EnvironmentSource`` with a ``KeyValueFormat``, the format for sources that
+already give names and values.
 
-For example, say you want to write a Yaml loader. It is important to note
-that by raising a ``KeyError`` exception from the loader, prettyconf knows
-that it has to keep looking down the loaders chain for a specific config.
+============================================ ==========================================
+``prettyconf.sources``                       reads
+============================================ ==========================================
+``EnvironmentSource()``                      ``os.environ``
+``FileSource(path)``                         the text of a file
+``CommandLineSource(parser)``                the arguments of an ``argparse`` parser
+``ParameterStoreSource(path, get_client)``   the AWS Parameter Store
+============================================ ==========================================
+
+======================== ====================================================
+``prettyconf.formats``   parses
+======================== ====================================================
+``KeyValueFormat()``     nothing, the content already is names and values
+``EnvFormat()``          the text of a ``.env`` file
+``IniFormat(section)``   one section of an ``.ini`` file
+``JsonFormat()``         a JSON object
+======================== ====================================================
+
+To read a file in a format prettyconf does not have, write the format. This one
+reads YAML:
 
 .. code-block:: python
 
     import yaml
-    from prettyconf.loaders import AbstractConfigurationLoader
+    from prettyconf import config
+    from prettyconf.exceptions import InvalidConfigurationFileError
+    from prettyconf.formats import AbstractFormat
+    from prettyconf.loaders import Loader
+    from prettyconf.sources import FileSource
 
-    class YamlFile(AbstractConfigurationLoader):
-        def __init__(self, filename):
-            self.filename = filename
-            self.config = {}
-            self._initialized = False
 
-        def _parse(self):
-            if self._initialized:
-                return
-
-            with open(self.filename) as yamlfile:
-                self.config = yaml.safe_load(yamlfile)
-
-            self._initialized = True
-
-        def __contains__(self, item):
+    class YamlFormat(AbstractFormat[str]):
+        def parse(self, content: str):
             try:
-                self._parse()
-            except (OSError, yaml.YAMLError):
-                return False
-
-            return item in self.config
-
-        def __getitem__(self, item):
-            try:
-                self._parse()
-            except (OSError, yaml.YAMLError) as ex:
-                # KeyError tells prettyconf to keep looking elsewhere!
-                raise KeyError(f"{item!r}") from ex
-
-            return self.config[item]
+                return yaml.safe_load(content) or {}
+            except yaml.YAMLError as ex:
+                raise InvalidConfigurationFileError("Invalid YAML content") from ex
 
 
-Then configure prettyconf to use it.
+    config.loaders = [Loader(FileSource("config.yml"), YamlFormat())]
+
+To read from a place prettyconf does not know, write the source. This one
+fetches a secret from AWS Secrets Manager. The secret is a JSON object with
+several settings, so ``JsonFormat`` does the rest:
+
+.. code-block:: python
+
+    import boto3
+    from prettyconf import config
+    from prettyconf.formats import JsonFormat
+    from prettyconf.loaders import Environment, Loader
+    from prettyconf.sources import AbstractSource
+
+
+    class SecretsManagerSource(AbstractSource[str]):
+        def __init__(self, secret_id):
+            self.secret_id = secret_id
+
+        def read(self) -> str:
+            client = boto3.client("secretsmanager")
+            return client.get_secret_value(SecretId=self.secret_id)["SecretString"]
+
+
+    config.loaders = [Environment(), Loader(SecretsManagerSource("prod/app"), JsonFormat())]
+
+    DATABASE_URL = config("DATABASE_URL", wrapper=config.secret)
+
+The type between the brackets is what the source reads and what the format
+parses: ``AbstractSource[str]`` goes with ``AbstractFormat[str]``. A type
+checker reports a ``FileSource`` joined with a ``KeyValueFormat``.
+
+Errors follow one rule. When the place a source reads from does not exist and
+that is a normal situation, like an optional file, the source raises
+``SourceNotFoundError`` and the loader is skipped. Any other exception, a
+rejected credential for example, reaches the code that called ``config()``. A
+format raises ``InvalidConfigurationFileError`` for content it cannot parse,
+and the loader adds the name of the source to the message.
+
+.. versionadded:: 3.1.0
+
+When a source and a format do not describe what you need, extend
+:py:class:`AbstractConfigurationLoader<prettyconf.loaders.AbstractConfigurationLoader>`.
+Raise ``KeyError`` from ``__getitem__`` when the loader does not have the
+setting. That is how prettyconf knows it has to keep looking down the chain.
+
+.. autoclass:: prettyconf.loaders.AbstractConfigurationLoader
 
 .. code-block:: python
 
     from prettyconf import config
-    config.loaders = [YamlFile('config.yml')]
+    from prettyconf.loaders import AbstractConfigurationLoader
+
+
+    class Constants(AbstractConfigurationLoader):
+        def __init__(self, values):
+            self.values = values
+
+        def __repr__(self):
+            return f"Constants({self.values})"
+
+        def __contains__(self, item):
+            return item in self.values
+
+        def __getitem__(self, item):
+            return self.values[item]
+
+
+    config.loaders = [Constants({"DEBUG": "off"})]
 
 

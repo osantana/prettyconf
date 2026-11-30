@@ -13,6 +13,10 @@ class MissingSettingsSectionError(InvalidConfigurationFileError):
     pass
 
 
+class SourceNotFoundError(ConfigurationError):
+    pass
+
+
 class InvalidPathError(ConfigurationError):
     pass
 

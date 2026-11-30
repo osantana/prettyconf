@@ -6,6 +6,8 @@ Loaders are in charge of loading configuration from various sources, like
 that prettyconf checks one by one for a given configuration variable.
 
 Prettyconf comes with some loaders already included in ``prettyconf.loaders``.
+Each one joins a source with a format, and you can join your own. See
+:ref:`writing-loaders`.
 
 .. seealso::
     Some loaders include a ``var_format`` callable argument, see

@@ -36,6 +36,9 @@ The hierarchy is:
     was given a ``starting_path`` that is not inside its ``root_path``.
   * ``UnknownConfigurationError`` - no loader had the requested variable and no
     ``default`` was given.
+  * ``SourceNotFoundError`` - raised by a source when the place it reads from
+    does not exist. The loader is skipped, so this error does not reach your
+    code. See :ref:`writing-loaders`.
   * ``InvalidConfigurationFileError`` - a configuration file was found but could
     not be read.
 

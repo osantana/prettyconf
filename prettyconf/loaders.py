@@ -1,44 +1,19 @@
-import os
-from configparser import ConfigParser, NoOptionError
-from configparser import Error as ConfigParserError
+from collections.abc import Callable
 from pathlib import Path
+from typing import TypeVar
 
 try:
     import boto3
 except ImportError:
     boto3 = None  # ty: ignore[invalid-assignment]
 
-from .exceptions import InvalidConfigurationFileError, InvalidPathError, MissingSettingsSectionError
-from .parsers import EnvFileParser
+from .exceptions import InvalidConfigurationFileError, InvalidPathError, SourceNotFoundError
+from .formats import AbstractFormat, EnvFormat, IniFormat, KeyValueFormat
+from .sources import NOT_SET as NOT_SET  # noqa: PLC0414 - re-exported, it has always been importable from here
+from .sources import AbstractSource, CommandLineSource, EnvironmentSource, FileSource, ParameterStoreSource, get_args
+from .sources import NotSet as NotSet  # noqa: PLC0414 - re-exported, it has always been importable from here
 
-
-class NotSet(str):
-    """
-    A special type that behaves as a replacement for None.
-    We have to put a new default value to know if a variable has been set by
-    the user explicitly. This is useful for the ``CommandLine`` loader, when
-    CLI parsers force you to set a default value, and thus, break the discovery
-    chain.
-    """
-
-    __slots__ = ()
-
-
-NOT_SET = NotSet()
-
-
-def get_args(parser):
-    """
-    Converts arguments extracted from a parser to a dict,
-    and will dismiss arguments which default to NOT_SET.
-
-    :param parser: an ``argparse.ArgumentParser`` instance.
-    :type parser: argparse.ArgumentParser
-    :return: Dictionary with the configs found in the parsed CLI arguments.
-    :rtype: dict
-    """
-    args = vars(parser.parse_args()).items()
-    return {key: val for key, val in args if not isinstance(val, NotSet)}
+ContentT = TypeVar('ContentT')
 
 
 class AbstractConfigurationLoader:
@@ -60,7 +35,55 @@ class AbstractConfigurationFileLoader(AbstractConfigurationLoader):
     file_filters = ()
 
 
-class CommandLine(AbstractConfigurationLoader):
+class Loader(AbstractConfigurationLoader):
+    def __init__(
+        self,
+        source: AbstractSource[ContentT],
+        content_format: AbstractFormat[ContentT],
+        var_format: Callable[[str], str] = str,
+    ):
+        self.source = source
+        self.content_format = content_format
+        self.var_format = var_format
+        self._values = None
+
+    def __repr__(self):
+        return f'{type(self).__name__}(source={self.source})'
+
+    def _load(self):
+        if self._values is not None:
+            return self._values
+
+        content = self.source.read()
+        try:
+            self._values = self.content_format.parse(content)
+        except InvalidConfigurationFileError as ex:
+            raise type(ex)(f'{ex} in {self.source}') from ex
+
+        return self._values
+
+    def check(self):
+        try:
+            self._load()
+        except SourceNotFoundError:
+            return False
+
+        return super().check()
+
+    def __contains__(self, item):
+        if not self.check():
+            return False
+
+        return self.var_format(item) in self._load()
+
+    def __getitem__(self, item):
+        if not self.check():
+            raise KeyError(f'{item!r}')
+
+        return self._load()[self.var_format(item)]
+
+
+class CommandLine(Loader):
     """
     Extract configuration from an ``argparse`` parser.
     """
@@ -72,20 +95,15 @@ class CommandLine(AbstractConfigurationLoader):
         :param function get_args: A function to extract args from the parser.
         :type parser: argparse.ArgumentParser
         """
+        super().__init__(CommandLineSource(parser, get_args), KeyValueFormat())
         self.parser = parser
-        self.configs = get_args(self.parser)
+        self.configs = self._load()
 
     def __repr__(self):
         return f'CommandLine(parser={self.parser})'
 
-    def __contains__(self, item):
-        return item in self.configs
 
-    def __getitem__(self, item):
-        return self.configs[item]
-
-
-class IniFile(AbstractConfigurationFileLoader):
+class IniFile(Loader, AbstractConfigurationFileLoader):
     file_extensions = ('*.ini', '*.cfg')
 
     def __init__(self, filename, section='settings', var_format=lambda x: x):
@@ -94,55 +112,17 @@ class IniFile(AbstractConfigurationFileLoader):
         :param str section: Section name inside the config file.
         :param function var_format: A function to pre-format variable names.
         """
+        ini_format = IniFormat(section)
+        super().__init__(FileSource(filename), ini_format, var_format)
         self.filename = filename
         self.section = section
-        self.var_format = var_format
-        self.parser = ConfigParser(allow_no_value=True)
-        self._initialized = False
+        self.parser = ini_format.parser
 
     def __repr__(self):
         return f'IniFile("{self.filename}")'
 
-    def _parse(self):
-        if self._initialized:
-            return
 
-        with Path(self.filename).open() as inifile:
-            try:
-                self.parser.read_file(inifile)
-            except (UnicodeDecodeError, ConfigParserError) as ex:
-                raise InvalidConfigurationFileError(f'Invalid configuration file {self.filename}') from ex
-
-        if not self.parser.has_section(self.section):
-            raise MissingSettingsSectionError(f'Missing [{self.section}] section in {self.filename}')
-
-        self._initialized = True
-
-    def check(self):
-        try:
-            self._parse()
-        except FileNotFoundError:
-            return False
-
-        return super().check()
-
-    def __contains__(self, item):
-        if not self.check():
-            return False
-
-        return self.parser.has_option(self.section, self.var_format(item))
-
-    def __getitem__(self, item):
-        if not self.check():
-            raise KeyError(f'{item!r}')
-
-        try:
-            return self.parser.get(self.section, self.var_format(item))
-        except NoOptionError as ex:
-            raise KeyError(f'{item!r}') from ex
-
-
-class Environment(AbstractConfigurationLoader):
+class Environment(Loader):
     """
     Get's configuration from the environment, by inspecting ``os.environ``.
     """
@@ -151,21 +131,13 @@ class Environment(AbstractConfigurationLoader):
         """
         :param function var_format: A function to pre-format variable names.
         """
-        self.var_format = var_format
+        super().__init__(EnvironmentSource(), KeyValueFormat(), var_format)
 
     def __repr__(self):
         return f'Environment(var_format={self.var_format})'
 
-    def __contains__(self, item):
-        return self.var_format(item) in os.environ
 
-    def __getitem__(self, item):
-        # Uses `os.environ` because it raises an exception if the environmental
-        # variable does not exist, whilst `os.getenv` doesn't.
-        return os.environ[self.var_format(item)]
-
-
-class EnvFile(AbstractConfigurationFileLoader):
+class EnvFile(Loader, AbstractConfigurationFileLoader):
     file_extensions = ('.env',)
 
     def __init__(self, filename='.env', var_format=str.upper):
@@ -173,48 +145,18 @@ class EnvFile(AbstractConfigurationFileLoader):
         :param str filename: Path to the ``.env`` file.
         :param function var_format: A function to pre-format variable names.
         """
+        super().__init__(FileSource(filename), EnvFormat(), var_format)
         self.filename = filename
-        self.var_format = var_format
-        self.configs = {}
-        self._initialized = False
 
     def __repr__(self):
         return f'EnvFile("{self.filename}")'
 
-    def _parse(self):
-        if self._initialized:
-            return
+    @property
+    def configs(self):
+        if self._values is None:
+            return {}
 
-        with Path(self.filename).open() as envfile:
-            try:
-                self.configs.update(EnvFileParser(envfile).parse_config())
-            except UnicodeDecodeError as ex:
-                raise InvalidConfigurationFileError(f'Invalid configuration file {self.filename}') from ex
-
-        self._initialized = True
-
-    def check(self):
-        if not Path(self.filename).is_file():
-            return False
-
-        try:
-            self._parse()
-        except FileNotFoundError:
-            return False
-
-        return super().check()
-
-    def __contains__(self, item):
-        if not self.check():
-            return False
-
-        return self.var_format(item) in self.configs
-
-    def __getitem__(self, item):
-        if not self.check():
-            raise KeyError(f'{item!r}')
-
-        return self.configs[self.var_format(item)]
+        return self._values
 
 
 class RecursiveSearch(AbstractConfigurationLoader):
@@ -311,7 +253,7 @@ class RecursiveSearch(AbstractConfigurationLoader):
         raise KeyError(f'{item!r}')
 
 
-class AwsParameterStore(AbstractConfigurationLoader):
+class AwsParameterStore(Loader):
     def __init__(
         self,
         path='/',
@@ -325,23 +267,15 @@ class AwsParameterStore(AbstractConfigurationLoader):
                 'AwsParameterStore requires [aws] feature. Please install it: "pip install prettyconf[aws]"'
             )
 
+        super().__init__(ParameterStoreSource(path, self._get_client), KeyValueFormat())
         self.path = path
         self.aws_access_key_id = aws_access_key_id
         self.aws_secret_access_key = aws_secret_access_key
         self.region_name = region_name
         self.endpoint_url = endpoint_url
-        self._fetched = False
-        self._parameters = {}
 
-    def _store_parameters(self, parameters):
-        for parameter in parameters:
-            self._parameters[parameter['Name'].split('/')[-1]] = parameter['Value']
-
-    def _fetch_parameters(self):
-        if self._fetched:
-            return
-
-        client = boto3.client(
+    def _get_client(self):
+        return boto3.client(
             service_name='ssm',
             aws_access_key_id=self.aws_access_key_id,
             aws_secret_access_key=self.aws_secret_access_key,
@@ -349,32 +283,5 @@ class AwsParameterStore(AbstractConfigurationLoader):
             endpoint_url=self.endpoint_url,
         )
 
-        response = client.get_parameters_by_path(Path=self.path)
-        next_token = response.get('NextToken')
-        self._store_parameters(response['Parameters'])
-
-        while next_token:
-            response = client.get_parameters_by_path(Path=self.path, NextToken=next_token)
-            next_token = response.get('NextToken')
-            self._store_parameters(response['Parameters'])
-
-        self._fetched = True
-
-    def check(self):
-        self._fetch_parameters()
-        return super().check()
-
     def __repr__(self):
         return f'AwsParameterStore(path={self.path} region={self.region_name})'
-
-    def __contains__(self, item):
-        if not self.check():
-            return False
-
-        return item in self._parameters
-
-    def __getitem__(self, item):
-        if not self.check():
-            raise KeyError(f'{item!r}')
-
-        return self._parameters[item]
