@@ -1,3 +1,19 @@
+4.0.0
+=====
+
+  Backward incompatible changes:
+
+  - A cast has to be an ``AbstractCast`` instance. ``cast=int``, ``cast=bool``,
+    a plain function or a lambda raise ``TypeError``, after emitting a
+    ``DeprecationWarning`` since 3.1.0. Use the ``config.*`` casts, or inherit
+    from ``AbstractCast`` to write your own. The same goes for the cast between
+    brackets in ``config.list[...]``, ``config.tuple[...]`` and
+    ``config.base64[...]``. Type checkers now report these calls too.
+  - Remove the exception names deprecated in 3.0.0:
+    ``ConfigurationException``, ``InvalidConfiguration``, ``InvalidPath``,
+    ``UnknownConfiguration``, ``InvalidConfigurationFile`` and
+    ``MissingSettingsSection``. Use the names with the ``Error`` suffix.
+
 3.1.0
 =====
 
