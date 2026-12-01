@@ -77,6 +77,11 @@ The file syntax follows the same rules a shell would apply:
     started a comment, and a backslash was kept in the value. Values such as
     ``PASSWORD=abc#123`` were truncated at the ``#``.
 
+.. versionchanged:: 4.0.0
+    The ``configs`` attribute, the dict with what the loader read, was removed
+    after being deprecated in 3.2.0. Read the values through the loader, and to
+    give a loader values of your own write a source, see :ref:`writing-loaders`.
+
 .. note::
     You might want to use dump-env_, a utility to create ``.env`` files.
 
@@ -100,6 +105,11 @@ looking for the setting somewhere else would hide the mistake.
 .. versionchanged:: 3.1.0
     These files used to be skipped in silence, and the lookup went on to the
     next loader or to the ``default``.
+
+.. versionchanged:: 4.0.0
+    The ``parser`` attribute, the ``ConfigParser`` that reads the file, was
+    removed after being deprecated in 3.2.0. The parser belongs to the format
+    of the loader, so use ``content_format.parser`` instead.
 
 
 CommandLine
@@ -135,6 +145,10 @@ allow prettyconf to keep the lookup going.
 The :py:func:`get_args<prettyconf.loaders.get_args>` function converts the
 argparse parser's values to a dict that ignores
 :py:const:`NOT_SET<prettyconf.loaders.NOT_SET>` values.
+
+.. versionchanged:: 4.0.0
+    The ``configs`` attribute, the dict with the parsed arguments, was removed
+    after being deprecated in 3.2.0. Read the values through the loader.
 
 
 .. _argparse: https://docs.python.org/3/library/argparse.html

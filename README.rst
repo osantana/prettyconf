@@ -71,6 +71,10 @@ passing, and should describe the change well enough that a reviewer does not
 need to open the linked issue. Releases are published to PyPI by GitHub
 Actions when a GitHub release is created, which is what ``make release`` does.
 
+Every change a user can notice goes in ``CHANGES.txt``, under the version it
+will be released in. ``make release`` copies that section into the notes of the
+GitHub release, and ``make release-notes`` shows what it will copy.
+
 
 .. _`12 Factor`: https://12factor.net/
 .. _`Read the Docs`: https://prettyconf.readthedocs.io/
