@@ -49,6 +49,8 @@ The hierarchy is:
     These exceptions were renamed to carry the ``Error`` suffix. The old names
     (``ConfigurationException``, ``InvalidConfiguration``, ``InvalidPath``,
     ``UnknownConfiguration``, ``InvalidConfigurationFile`` and
-    ``MissingSettingsSection``) are aliases of the new ones, so existing
-    ``except`` clauses keep working. Importing them emits a
-    ``DeprecationWarning`` and they will be removed in a future release.
+    ``MissingSettingsSection``) became aliases that emitted a
+    ``DeprecationWarning``.
+
+.. versionchanged:: 4.0.0
+    The old names were removed. Import the names with the ``Error`` suffix.

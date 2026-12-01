@@ -2,30 +2,28 @@ import pytest
 
 from prettyconf import exceptions
 
-DEPRECATED_NAMES = [
-    ('ConfigurationException', exceptions.ConfigurationError),
-    ('InvalidConfigurationFile', exceptions.InvalidConfigurationFileError),
-    ('MissingSettingsSection', exceptions.MissingSettingsSectionError),
-    ('InvalidPath', exceptions.InvalidPathError),
-    ('UnknownConfiguration', exceptions.UnknownConfigurationError),
-    ('InvalidConfiguration', exceptions.InvalidConfigurationError),
+REMOVED_NAMES = [
+    'ConfigurationException',
+    'InvalidConfigurationFile',
+    'MissingSettingsSection',
+    'InvalidPath',
+    'UnknownConfiguration',
+    'InvalidConfiguration',
 ]
 
 
-@pytest.mark.parametrize(('old_name', 'replacement'), DEPRECATED_NAMES)
-def test_deprecated_name_is_an_alias_of_its_replacement(old_name, replacement):
-    with pytest.warns(DeprecationWarning, match=replacement.__name__):
-        assert getattr(exceptions, old_name) is replacement
+@pytest.mark.parametrize('old_name', REMOVED_NAMES)
+def test_names_deprecated_in_3_0_are_gone(old_name):
+    assert not hasattr(exceptions, old_name)
 
 
-def test_deprecated_name_still_catches_what_the_library_raises():
-    with pytest.warns(DeprecationWarning, match='UnknownConfigurationError'):
-        old_name = exceptions.UnknownConfiguration
-
-    with pytest.raises(old_name):
-        raise exceptions.UnknownConfigurationError('not found')
-
-
-def test_unknown_attribute_raises_attribute_error():
-    with pytest.raises(AttributeError):
-        getattr(exceptions, 'ThereIsNoSuchException')  # noqa: B009 - the attribute access is what is under test
+def test_every_exception_is_a_configuration_error():
+    for name in (
+        'InvalidConfigurationError',
+        'InvalidConfigurationFileError',
+        'MissingSettingsSectionError',
+        'InvalidPathError',
+        'SourceNotFoundError',
+        'UnknownConfigurationError',
+    ):
+        assert issubclass(getattr(exceptions, name), exceptions.ConfigurationError)
