@@ -1,3 +1,15 @@
+3.2.0
+=====
+
+  Deprecations:
+
+  - ``IniFile.parser``, ``EnvFile.configs`` and ``CommandLine.configs`` emit a
+    ``DeprecationWarning`` when read or assigned, and will be removed in 4.0.
+    They exposed what the loaders keep inside, and 3.1.0 only kept them to
+    stay compatible. Use ``content_format.parser`` to reach the
+    ``ConfigParser`` of an ``IniFile``. Read the values of a loader through the
+    loader, and write a source to give a loader values of your own.
+
 3.1.0
 =====
 
