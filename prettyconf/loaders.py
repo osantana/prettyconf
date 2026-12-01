@@ -1,3 +1,4 @@
+import warnings
 from collections.abc import Callable
 from pathlib import Path
 from typing import TypeVar
@@ -14,6 +15,17 @@ from .sources import AbstractSource, CommandLineSource, EnvironmentSource, FileS
 from .sources import NotSet as NotSet  # noqa: PLC0414 - re-exported, it has always been importable from here
 
 ContentT = TypeVar('ContentT')
+
+CONFIGS_REPLACEMENT = 'Read the values through the loader, and write a source to provide your own.'
+PARSER_REPLACEMENT = 'Use content_format.parser instead.'
+
+
+def warn_deprecated_attribute(name, replacement):
+    warnings.warn(
+        f'{name} is deprecated and will be removed in prettyconf 4.0. {replacement}',
+        DeprecationWarning,
+        stacklevel=3,
+    )
 
 
 class AbstractConfigurationLoader:
@@ -97,13 +109,23 @@ class CommandLine(Loader):
         """
         super().__init__(CommandLineSource(parser, get_args), KeyValueFormat())
         self.parser = parser
-        self.configs = super()._load()
+        self._configs = super()._load()
 
     def __repr__(self):
         return f'CommandLine(parser={self.parser})'
 
+    @property
+    def configs(self):
+        warn_deprecated_attribute('CommandLine.configs', CONFIGS_REPLACEMENT)
+        return self._configs
+
+    @configs.setter
+    def configs(self, values):
+        warn_deprecated_attribute('CommandLine.configs', CONFIGS_REPLACEMENT)
+        self._configs = values
+
     def _load(self):
-        return self.configs
+        return self._configs
 
 
 class IniFile(Loader, AbstractConfigurationFileLoader):
@@ -115,14 +137,23 @@ class IniFile(Loader, AbstractConfigurationFileLoader):
         :param str section: Section name inside the config file.
         :param function var_format: A function to pre-format variable names.
         """
-        ini_format = IniFormat(section)
-        super().__init__(FileSource(filename), ini_format, var_format)
+        self._ini_format = IniFormat(section)
+        super().__init__(FileSource(filename), self._ini_format, var_format)
         self.filename = filename
         self.section = section
-        self.parser = ini_format.parser
 
     def __repr__(self):
         return f'IniFile("{self.filename}")'
+
+    @property
+    def parser(self):
+        warn_deprecated_attribute('IniFile.parser', PARSER_REPLACEMENT)
+        return self._ini_format.parser
+
+    @parser.setter
+    def parser(self, parser):
+        warn_deprecated_attribute('IniFile.parser', PARSER_REPLACEMENT)
+        self._ini_format.parser = parser
 
 
 class Environment(Loader):
@@ -150,16 +181,26 @@ class EnvFile(Loader, AbstractConfigurationFileLoader):
         """
         super().__init__(FileSource(filename), EnvFormat(), var_format)
         self.filename = filename
-        self.configs = {}
+        self._configs = {}
 
     def __repr__(self):
         return f'EnvFile("{self.filename}")'
 
+    @property
+    def configs(self):
+        warn_deprecated_attribute('EnvFile.configs', CONFIGS_REPLACEMENT)
+        return self._configs
+
+    @configs.setter
+    def configs(self, values):
+        warn_deprecated_attribute('EnvFile.configs', CONFIGS_REPLACEMENT)
+        self._configs = values
+
     def _load(self):
         if self._values is None:
-            self.configs.update(super()._load())
+            self._configs.update(super()._load())
 
-        return self.configs
+        return self._configs
 
 
 class RecursiveSearch(AbstractConfigurationLoader):
