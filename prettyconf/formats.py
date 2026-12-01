@@ -1,5 +1,6 @@
 import io
 import json
+import tomllib
 from collections.abc import Mapping
 from configparser import ConfigParser
 from configparser import Error as ConfigParserError
@@ -37,6 +38,25 @@ class JsonFormat(AbstractFormat[str]):
 
         if not isinstance(values, dict):
             raise InvalidConfigurationFileError('JSON content is not an object')
+
+        return values
+
+
+class TomlFormat(AbstractFormat[str]):
+    def __init__(self, table=''):
+        self.table = table
+
+    def parse(self, content: str) -> Mapping[str, Any]:
+        try:
+            values = tomllib.loads(content)
+        except tomllib.TOMLDecodeError as ex:
+            raise InvalidConfigurationFileError('Invalid TOML content') from ex
+
+        names = [name for name in self.table.split('.') if name]
+        for name in names:
+            values = values.get(name)
+            if not isinstance(values, dict):
+                raise MissingSettingsSectionError(f'Missing [{self.table}] table')
 
         return values
 
