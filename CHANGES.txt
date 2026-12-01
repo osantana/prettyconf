@@ -19,22 +19,6 @@
 
   Other changes:
 
-  - Split the loaders into sources and formats. A source knows where the
-    configuration lives (``EnvironmentSource``, ``FileSource``,
-    ``CommandLineSource``, ``ParameterStoreSource``), a format turns its
-    content into names and values (``KeyValueFormat``, ``EnvFormat``,
-    ``IniFormat``, ``JsonFormat``), and ``Loader`` joins one of each:
-    ``Loader(FileSource("secrets.json"), JsonFormat())``. Reading from a vault
-    or a new file format now takes one small class instead of a whole loader.
-    The existing loaders are built this way and keep their arguments,
-    attributes and behaviour.
-  - ``IniFile`` and ``RecursiveSearch`` skip a directory whose name ends in
-    ``.ini`` or ``.cfg``, as ``EnvFile`` already did, instead of raising
-    ``IsADirectoryError``.
-  - ``RecursiveSearch`` skips every file that does not parse. A ``tox.ini`` or
-    ``setup.cfg`` with a duplicated option, or a ``.env`` that is not text,
-    used to stop ``config()`` with an error of ``configparser`` or a
-    ``UnicodeDecodeError``.
   - Add a ``wrapper`` argument to ``config()``. It is called with the value the
     cast returned: ``config("PIN", cast=config.int, wrapper=config.secret)``.
   - Add the ``config.secret`` wrapper. It returns a ``SecretValue``, which prints
@@ -74,12 +58,32 @@
     prefix to every name, so ``config["AUTH0_"]("TOKEN")`` reads
     ``AUTH0_TOKEN``. Namespaces can be nested and take the same arguments as
     ``config``.
+  - Split the loaders into sources and formats. A source knows where the
+    configuration lives (``EnvironmentSource``, ``FileSource``,
+    ``CommandLineSource``, ``ParameterStoreSource``), a format turns its
+    content into names and values (``KeyValueFormat``, ``EnvFormat``,
+    ``IniFormat``, ``JsonFormat``), and ``Loader`` joins one of each:
+    ``Loader(FileSource("secrets.json"), JsonFormat())``. Reading from a vault
+    or a new file format now takes one small class instead of a whole loader.
+    The existing loaders are built this way and keep their arguments,
+    attributes and behaviour.
+  - ``IniFile`` and ``RecursiveSearch`` skip a directory whose name ends in
+    ``.ini`` or ``.cfg``, as ``EnvFile`` already did, instead of raising
+    ``IsADirectoryError``.
+  - ``RecursiveSearch`` skips every file that does not parse. A ``tox.ini`` or
+    ``setup.cfg`` with a duplicated option, or a ``.env`` that is not text,
+    used to stop ``config()`` with an error of ``configparser`` or a
+    ``UnicodeDecodeError``.
   - ``AbstractCast`` is generic on the type the cast returns:
     ``class Percentage(AbstractCast[float])``. PyCharm now infers the type of
     ``config.base64``, ``Base64("utf-8")`` and ``config.option(...)``, which it
     reported as an unsolved type variable since 3.0.0.
   - Add support for Python 3.15.
   - Compare prettyconf to pydantic-settings in the FAQ.
+  - Update the action that publishes to PyPI to 1.14.3 and ``urllib3`` in the
+    lock file to 2.8.0, closing three security alerts. Neither is part of what
+    ``pip install prettyconf`` brings: the first runs in the release workflow
+    and the second is only pinned in the lock file used for development.
 
   Deprecations:
 
