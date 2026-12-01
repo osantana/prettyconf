@@ -31,6 +31,11 @@
     ``Loader(FileSource("pyproject.toml"), TomlFormat("tool.myapp"))``.
   - ``Loader`` takes a ``ttl``. After that time the next lookup reads the
     source again, for sources whose values change while the application runs.
+  - Fix ``config.list`` and ``config.tuple`` receiving a value that already is
+    a list or a tuple, as a ``default`` or from a JSON or TOML source. The
+    elements were glued into one, so ``default=["a", "b"]`` came back as
+    ``["ab"]``, and a list of numbers raised ``TypeError``. Each element now
+    goes through the element cast.
 
 3.1.0
 =====

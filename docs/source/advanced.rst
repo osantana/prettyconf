@@ -198,9 +198,10 @@ settings from there, with dots for a table inside another:
     DEBUG = config("debug", default=False, cast=config.boolean)
     HOSTS = config("hosts", default=[])
 
-TOML values have types, and so do the ones of ``JsonFormat``. A number or a
-boolean goes through ``config.int`` and ``config.boolean`` as it does when it
-is text. An array already is a list, so read it without ``config.list``.
+TOML values have types, and so do the ones of ``JsonFormat``. The casts take
+them as they take text: a number goes through ``config.int``, a boolean
+through ``config.boolean``, and an array through ``config.list``, which applies
+the cast between its brackets to each element.
 
 Reading a source again
 ~~~~~~~~~~~~~~~~~~~~~~
