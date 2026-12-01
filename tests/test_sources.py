@@ -1,5 +1,6 @@
 import argparse
 import json
+from configparser import ConfigParser
 
 import pytest
 
@@ -13,6 +14,7 @@ from prettyconf.loaders import (
     EnvFile,
     IniFile,
     Loader,
+    RecursiveSearch,
 )
 from prettyconf.sources import AbstractSource, CommandLineSource, EnvironmentSource, FileSource, ParameterStoreSource
 
@@ -242,56 +244,102 @@ def test_file_loaders_are_still_file_loaders(inifile, envfile):
         assert isinstance(loader, AbstractConfigurationLoader)
 
 
-def test_inifile_parser_can_be_configured_before_the_file_is_read(tmp_path):
+def test_inifile_format_parser_can_be_configured_before_the_file_is_read(tmp_path):
     path = tmp_path / 'settings.ini'
     path.write_text('[settings]\nDebug = on\n')
     loader = IniFile(path)
-    loader.parser.optionxform = str
+    loader.content_format.parser.optionxform = str
 
     assert loader['Debug'] == 'on'
     assert 'DEBUG' not in loader
-    assert loader.parser.get('settings', 'Debug') == 'on'
     assert (loader.filename, loader.section) == (path, 'settings')
 
 
-def test_envfile_configs_holds_what_was_read(tmp_path):
+def test_inifile_parser_still_works_but_is_deprecated(tmp_path):
+    path = tmp_path / 'settings.ini'
+    path.write_text('[settings]\nDebug = on\n')
+    loader = IniFile(path)
+
+    with pytest.warns(DeprecationWarning, match=r'IniFile\.parser is deprecated.*content_format\.parser') as caught:
+        loader.parser.optionxform = str
+
+    assert caught[0].filename == __file__
+    assert loader['Debug'] == 'on'
+    assert 'DEBUG' not in loader
+
+    replacement = ConfigParser()
+    with pytest.warns(DeprecationWarning, match=r'IniFile\.parser'):
+        loader.parser = replacement
+
+    assert loader.content_format.parser is replacement
+
+
+def test_envfile_configs_still_works_but_is_deprecated(tmp_path):
     path = tmp_path / '.env'
     path.write_text('SPAM=eggs\n')
     loader = EnvFile(path)
 
-    assert loader.configs == {}
-    assert loader['spam'] == 'eggs'
-    assert loader.configs == {'SPAM': 'eggs'}
-    assert loader.filename == path
+    with pytest.warns(DeprecationWarning, match=r'EnvFile\.configs is deprecated.*4\.0') as caught:
+        assert loader.configs == {}
 
+    assert caught[0].filename == __file__
 
-def test_envfile_configs_filled_by_hand_are_kept(tmp_path):
-    path = tmp_path / '.env'
-    path.write_text('SPAM=eggs\n')
-    loader = EnvFile(path)
-    loader.configs['BEFORE'] = 'kept'
+    with pytest.warns(DeprecationWarning, match=r'EnvFile\.configs'):
+        loader.configs['BEFORE'] = 'kept'
 
     assert (loader['before'], loader['spam']) == ('kept', 'eggs')
 
-    loader.configs['AFTER'] = 'kept too'
-    assert loader['after'] == 'kept too'
+    with pytest.warns(DeprecationWarning, match=r'EnvFile\.configs'):
+        assert loader.configs == {'BEFORE': 'kept', 'SPAM': 'eggs'}
 
-    loader.configs = {'SPAM': 'ham'}
+    with pytest.warns(DeprecationWarning, match=r'EnvFile\.configs') as caught:
+        loader.configs = {'SPAM': 'ham'}
+
+    assert caught[0].filename == __file__
     assert loader['spam'] == 'ham'
+    assert loader.filename == path
 
 
-def test_command_line_configs_can_be_replaced():
+def test_command_line_configs_still_works_but_is_deprecated():
     def get_args(parser):
         return {'var': 'value'}
 
     loader = CommandLine(argparse.ArgumentParser(), get_args=get_args)
-    loader.configs['added'] = 'by hand'
 
+    with pytest.warns(DeprecationWarning, match=r'CommandLine\.configs is deprecated.*4\.0') as caught:
+        loader.configs['added'] = 'by hand'
+
+    assert caught[0].filename == __file__
     assert loader['added'] == 'by hand'
 
-    loader.configs = {'var': 'replaced'}
+    with pytest.warns(DeprecationWarning, match=r'CommandLine\.configs'):
+        loader.configs = {'var': 'replaced'}
+
     assert loader['var'] == 'replaced'
     assert 'added' not in loader
+
+
+def test_loaders_do_not_use_their_own_deprecated_attributes(tmp_path, recwarn):
+    inifile = tmp_path / 'settings.ini'
+    inifile.write_text('[settings]\nDebug = on\n')
+    envfile = tmp_path / '.env'
+    envfile.write_text('SPAM=eggs\n')
+
+    def get_args(parser):
+        return {'var': 'value'}
+
+    for loader, name in (
+        (IniFile(inifile), 'debug'),
+        (EnvFile(envfile), 'spam'),
+        (CommandLine(argparse.ArgumentParser(), get_args=get_args), 'var'),
+    ):
+        assert loader.check()
+        assert name in loader
+        assert loader[name]
+        assert repr(loader)
+
+    assert Configuration(loaders=[RecursiveSearch(tmp_path, root_path=tmp_path)])('SPAM') == 'eggs'
+    assert not recwarn.list
 
 
 def test_command_line_reads_the_arguments_when_it_is_created():
@@ -305,7 +353,6 @@ def test_command_line_reads_the_arguments_when_it_is_created():
     loader = CommandLine(parser, get_args=get_args)
 
     assert calls == [parser]
-    assert loader.configs == {'var': 'value'}
     assert loader.parser is parser
     assert loader['var'] == 'value'
     assert calls == [parser]
