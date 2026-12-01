@@ -8,7 +8,6 @@ import json
 import pathlib
 import re
 import urllib.parse
-import warnings
 from collections.abc import Callable, Mapping
 from typing import Any, ClassVar, Generic, TypeVar, overload
 
@@ -19,37 +18,19 @@ U = TypeVar('U')
 ContentT = TypeVar('ContentT', bytes, str)
 MemberT = TypeVar('MemberT', bound=enum.Enum)
 
-# TODO: remove in the next major release, together with warn_unless_cast, when
-# a cast that is not an AbstractCast instance stops being accepted.
-NATIVE_TYPE_REPLACEMENTS = (
-    (bool, 'config.boolean'),
-    (int, 'config.int'),
-    (float, 'config.float'),
-    (list, 'config.list'),
-    (tuple, 'config.tuple'),
-    (dict, 'config.json'),
-)
-
 
 class AbstractCast(Generic[T]):
     def __call__(self, value) -> T:
         raise NotImplementedError  # pragma: no cover
 
 
-def warn_unless_cast(cast, stacklevel=3):
+def require_cast(cast):
     if isinstance(cast, AbstractCast):
         return
 
-    replacement = 'a subclass of prettyconf.casts.AbstractCast'
-    for native_type, shortcut in NATIVE_TYPE_REPLACEMENTS:
-        if cast is native_type:
-            replacement = shortcut
-
-    warnings.warn(
-        f'Passing {cast!r} as a cast is deprecated and will stop working in a future release. '
-        f'Use {replacement} instead.',
-        DeprecationWarning,
-        stacklevel=stacklevel,
+    raise TypeError(
+        f'{cast!r} is not a cast. Use one of the config.* casts or an instance of a prettyconf.casts.AbstractCast '
+        'subclass.'
     )
 
 
@@ -262,7 +243,7 @@ class ListOf(DelimitedSequence[list[U]]):
 
 class List(DelimitedSequence[list[str]]):
     def __getitem__(self, cast: AbstractCast[U]) -> ListOf[U]:
-        warn_unless_cast(cast)
+        require_cast(cast)
         return ListOf(cast, self.delimiter, self.quotes)
 
     def __call__(self, value) -> list[str]:
@@ -280,7 +261,7 @@ class TupleOf(DelimitedSequence[tuple[U, ...]]):
 
 class Tuple(DelimitedSequence[tuple[str, ...]]):
     def __getitem__(self, cast: AbstractCast[U]) -> TupleOf[U]:
-        warn_unless_cast(cast)
+        require_cast(cast)
         return TupleOf(cast, self.delimiter, self.quotes)
 
     def __call__(self, value) -> tuple[str, ...]:
@@ -332,7 +313,7 @@ class Base64(AbstractCast[ContentT]):
         return f'Base64(encoding={self.encoding!r})'
 
     def __getitem__(self, cast: AbstractCast[U]) -> 'Base64Of[U]':
-        warn_unless_cast(cast)
+        require_cast(cast)
         return Base64Of(cast, self.encoding or 'utf-8')
 
     @staticmethod

@@ -240,11 +240,9 @@ def test_fail_invalid_content_in_a_base64_cast_without_leaking_it():
     assert encoded not in str(error.value)
 
 
-def test_base64_cast_warns_about_a_content_cast_that_is_not_a_cast():
-    with pytest.warns(DeprecationWarning, match=r'config\.int') as caught:
+def test_fail_base64_content_cast_that_is_not_a_cast():
+    with pytest.raises(TypeError, match='AbstractCast'):
         Base64()[int]
-
-    assert caught[0].filename == __file__
 
 
 def test_base64_content_cast_repr():
@@ -370,11 +368,12 @@ def test_fail_invalid_element_in_a_sequence_cast():
         List()[Integer()]('1, two')
 
 
-def test_sequence_cast_warns_about_an_element_cast_that_is_not_a_cast():
-    with pytest.warns(DeprecationWarning, match=r'config\.int') as caught:
+def test_fail_sequence_element_cast_that_is_not_a_cast():
+    with pytest.raises(TypeError, match='AbstractCast'):
         List()[int]
 
-    assert caught[0].filename == __file__
+    with pytest.raises(TypeError, match='AbstractCast'):
+        Tuple()[int]
 
 
 def test_every_cast_shortcut_is_a_cast():

@@ -289,13 +289,15 @@ With ``AbstractCast[float]``, type checkers and IDEs know that ``DISCOUNT`` is a
 raise ``InvalidConfigurationError`` with the reason and leave the value out of
 the message. ``prettyconf`` adds the name of the variable.
 
-.. deprecated:: 3.1.0
-    A cast that is not an ``AbstractCast`` instance, such as ``cast=int``,
-    ``cast=bool`` or a plain function, still works but emits a
-    ``DeprecationWarning``. It will stop working in the next major release.
-    The native types give wrong results as casts: ``bool("false")`` is ``True``
-    and ``list("a,b")`` is ``["a", ",", "b"]``. Use ``config.int``,
-    ``config.boolean`` or ``config.list`` instead, or write a subclass.
+.. versionchanged:: 4.0.0
+    A cast has to be an ``AbstractCast`` instance. ``cast=int``, ``cast=bool``
+    or a plain function raise ``TypeError``, after emitting a
+    ``DeprecationWarning`` since 3.1.0. The native types give wrong results as
+    casts: ``bool("false")`` is ``True`` and ``list("a,b")`` is
+    ``["a", ",", "b"]``. Use ``config.int``, ``config.boolean`` or
+    ``config.list`` instead, or write a subclass. The same goes for the cast
+    between brackets in ``config.list[...]``, ``config.tuple[...]`` and
+    ``config.base64[...]``.
 
 
 Useful third-parties casts

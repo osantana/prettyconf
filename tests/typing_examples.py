@@ -64,11 +64,6 @@ def _with_custom_casts() -> None:
     assert_type(config('NAME', cast=_Upper(), wrapper=config.secret), SecretValue[str])
 
 
-def _with_callable_casts() -> None:
-    assert_type(config('PORT', cast=int), int)
-    assert_type(config('NUMBERS', cast=lambda value: [int(v) for v in value.split(';')]), list[int])
-
-
 def _with_wrappers() -> None:
     assert_type(config('API_KEY', wrapper=config.secret), SecretValue[str])
     assert_type(config('API_KEY', default=None, wrapper=config.secret), SecretValue[str | None])
