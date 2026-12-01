@@ -3,6 +3,8 @@
 
   Backward incompatible changes:
 
+  - Drop support for Python 3.10, which reached its end of life in October
+    2026. The minimum supported version is now 3.11.
   - A cast has to be an ``AbstractCast`` instance. ``cast=int``, ``cast=bool``,
     a plain function or a lambda raise ``TypeError``, after emitting a
     ``DeprecationWarning`` since 3.1.0. Use the ``config.*`` casts, or inherit

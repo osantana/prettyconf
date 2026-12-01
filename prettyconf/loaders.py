@@ -251,7 +251,7 @@ class RecursiveSearch(AbstractConfigurationLoader):
         for config_file in self.config_files:
             try:
                 return config_file[item]
-            except KeyError:  # noqa: PERF203 - the discovery chain is driven by the lookup failures
+            except KeyError:
                 continue
         raise KeyError(f'{item!r}')
 

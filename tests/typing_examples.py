@@ -3,8 +3,7 @@ import decimal
 import enum
 import urllib.parse
 from pathlib import Path
-
-from typing_extensions import assert_type
+from typing import assert_type
 
 from prettyconf import config
 from prettyconf.casts import AbstractCast, Base64, Float, Integer, List, Timedelta
