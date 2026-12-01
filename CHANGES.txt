@@ -15,6 +15,22 @@
     ``ConfigurationException``, ``InvalidConfiguration``, ``InvalidPath``,
     ``UnknownConfiguration``, ``InvalidConfigurationFile`` and
     ``MissingSettingsSection``. Use the names with the ``Error`` suffix.
+  - Remove ``IniFile.parser``, ``EnvFile.configs`` and ``CommandLine.configs``,
+    deprecated in 3.2.0. Use ``content_format.parser`` to reach the
+    ``ConfigParser`` of an ``IniFile``. Read the values of a loader through the
+    loader, and write a source to give a loader values of your own.
+
+  Other changes:
+
+  - Add ``DirectorySource``, which reads a directory with one file per
+    setting, the way Docker and Kubernetes mount secrets:
+    ``Loader(DirectorySource("/run/secrets"), KeyValueFormat())``. Each file is
+    read when its setting is asked for, so a rotated secret is seen on the
+    next lookup.
+  - Add ``TomlFormat``, which reads a TOML document or one table of it:
+    ``Loader(FileSource("pyproject.toml"), TomlFormat("tool.myapp"))``.
+  - ``Loader`` takes a ``ttl``. After that time the next lookup reads the
+    source again, for sources whose values change while the application runs.
 
 3.1.0
 =====

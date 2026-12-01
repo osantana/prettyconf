@@ -1,3 +1,5 @@
+import datetime
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import TypeVar
@@ -41,17 +43,29 @@ class Loader(AbstractConfigurationLoader):
         source: AbstractSource[ContentT],
         content_format: AbstractFormat[ContentT],
         var_format: Callable[[str], str] = str,
+        ttl: datetime.timedelta = datetime.timedelta.max,
     ):
         self.source = source
         self.content_format = content_format
         self.var_format = var_format
+        self.ttl = ttl
         self._values = None
+        self._loaded_at = 0.0
 
     def __repr__(self):
         return f'{type(self).__name__}(source={self.source})'
 
+    def _now(self):
+        return time.monotonic()
+
+    def _is_fresh(self):
+        if self._values is None:
+            return False
+
+        return self._now() - self._loaded_at < self.ttl.total_seconds()
+
     def _load(self):
-        if self._values is not None:
+        if self._is_fresh():
             return self._values
 
         content = self.source.read()
@@ -60,6 +74,7 @@ class Loader(AbstractConfigurationLoader):
         except InvalidConfigurationFileError as ex:
             raise type(ex)(f'{ex} in {self.source}') from ex
 
+        self._loaded_at = self._now()
         return self._values
 
     def check(self):
@@ -97,13 +112,10 @@ class CommandLine(Loader):
         """
         super().__init__(CommandLineSource(parser, get_args), KeyValueFormat())
         self.parser = parser
-        self.configs = super()._load()
+        self._load()
 
     def __repr__(self):
         return f'CommandLine(parser={self.parser})'
-
-    def _load(self):
-        return self.configs
 
 
 class IniFile(Loader, AbstractConfigurationFileLoader):
@@ -115,11 +127,9 @@ class IniFile(Loader, AbstractConfigurationFileLoader):
         :param str section: Section name inside the config file.
         :param function var_format: A function to pre-format variable names.
         """
-        ini_format = IniFormat(section)
-        super().__init__(FileSource(filename), ini_format, var_format)
+        super().__init__(FileSource(filename), IniFormat(section), var_format)
         self.filename = filename
         self.section = section
-        self.parser = ini_format.parser
 
     def __repr__(self):
         return f'IniFile("{self.filename}")'
@@ -150,16 +160,9 @@ class EnvFile(Loader, AbstractConfigurationFileLoader):
         """
         super().__init__(FileSource(filename), EnvFormat(), var_format)
         self.filename = filename
-        self.configs = {}
 
     def __repr__(self):
         return f'EnvFile("{self.filename}")'
-
-    def _load(self):
-        if self._values is None:
-            self.configs.update(super()._load())
-
-        return self.configs
 
 
 class RecursiveSearch(AbstractConfigurationLoader):

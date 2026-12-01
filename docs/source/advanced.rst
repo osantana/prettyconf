@@ -140,6 +140,7 @@ already give names and values.
 ============================================ ==========================================
 ``EnvironmentSource()``                      ``os.environ``
 ``FileSource(path)``                         the text of a file
+``DirectorySource(path)``                    a directory with one file per setting
 ``CommandLineSource(parser)``                the arguments of an ``argparse`` parser
 ``ParameterStoreSource(path, get_client)``   the AWS Parameter Store
 ============================================ ==========================================
@@ -151,7 +152,77 @@ already give names and values.
 ``EnvFormat()``          the text of a ``.env`` file
 ``IniFormat(section)``   one section of an ``.ini`` file
 ``JsonFormat()``         a JSON object
+``TomlFormat(table)``    a TOML document, or one table of it
 ======================== ====================================================
+
+Secrets mounted as files
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+Docker and Kubernetes hand secrets to a container as a directory with one file
+per secret, where the name of the file is the name of the secret and its
+content is the value. ``DirectorySource`` reads that directory:
+
+.. code-block:: python
+
+    from prettyconf import config
+    from prettyconf.formats import KeyValueFormat
+    from prettyconf.loaders import Environment, Loader
+    from prettyconf.sources import DirectorySource
+
+    secrets = Loader(DirectorySource("/run/secrets"), KeyValueFormat(), var_format=str.lower)
+    config.loaders = [Environment(), secrets]
+
+    DB_PASSWORD = config("DB_PASSWORD", wrapper=config.secret)  # reads /run/secrets/db_password
+
+Each file is read when its setting is asked for, so a secret that was rotated
+is seen on the next lookup and a file that is not text only fails for the
+setting that names it. The line break at the end of the file is dropped. Files
+whose name starts with a dot and subdirectories are not settings. When the
+directory does not exist, on your machine for example, the loader is skipped.
+
+Settings in a TOML file
+~~~~~~~~~~~~~~~~~~~~~~~
+
+``TomlFormat`` reads a TOML document. Give it the name of a table to read the
+settings from there, with dots for a table inside another:
+
+.. code-block:: python
+
+    from prettyconf import config
+    from prettyconf.formats import TomlFormat
+    from prettyconf.loaders import Loader
+    from prettyconf.sources import FileSource
+
+    config.loaders = [Loader(FileSource("pyproject.toml"), TomlFormat("tool.myapp"))]
+
+    DEBUG = config("debug", default=False, cast=config.boolean)
+    HOSTS = config("hosts", default=[])
+
+TOML values have types, and so do the ones of ``JsonFormat``. A number or a
+boolean goes through ``config.int`` and ``config.boolean`` as it does when it
+is text. An array already is a list, so read it without ``config.list``.
+
+Reading a source again
+~~~~~~~~~~~~~~~~~~~~~~
+
+A loader reads its source once and keeps what it read. For a source whose
+values change while the application runs, a vault that rotates credentials for
+example, give the loader a ``ttl``. After that time the next lookup reads the
+source again:
+
+.. code-block:: python
+
+    import datetime
+
+    vault = Loader(SecretsManagerSource("prod/app"), JsonFormat(), ttl=datetime.timedelta(minutes=5))
+
+This only matters for code that calls ``config()`` while the application runs.
+A setting read once at import time keeps the value it got. When the source
+fails during one of these readings, the error reaches the ``config()`` call
+that caused it. ``SecretsManagerSource`` is the example source shown below.
+
+Writing a format or a source
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 To read a file in a format prettyconf does not have, write the format. This one
 reads YAML:
