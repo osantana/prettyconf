@@ -265,6 +265,35 @@ def test_envfile_configs_holds_what_was_read(tmp_path):
     assert loader.filename == path
 
 
+def test_envfile_configs_filled_by_hand_are_kept(tmp_path):
+    path = tmp_path / '.env'
+    path.write_text('SPAM=eggs\n')
+    loader = EnvFile(path)
+    loader.configs['BEFORE'] = 'kept'
+
+    assert (loader['before'], loader['spam']) == ('kept', 'eggs')
+
+    loader.configs['AFTER'] = 'kept too'
+    assert loader['after'] == 'kept too'
+
+    loader.configs = {'SPAM': 'ham'}
+    assert loader['spam'] == 'ham'
+
+
+def test_command_line_configs_can_be_replaced():
+    def get_args(parser):
+        return {'var': 'value'}
+
+    loader = CommandLine(argparse.ArgumentParser(), get_args=get_args)
+    loader.configs['added'] = 'by hand'
+
+    assert loader['added'] == 'by hand'
+
+    loader.configs = {'var': 'replaced'}
+    assert loader['var'] == 'replaced'
+    assert 'added' not in loader
+
+
 def test_command_line_reads_the_arguments_when_it_is_created():
     calls = []
 

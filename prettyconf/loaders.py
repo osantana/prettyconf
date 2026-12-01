@@ -97,10 +97,13 @@ class CommandLine(Loader):
         """
         super().__init__(CommandLineSource(parser, get_args), KeyValueFormat())
         self.parser = parser
-        self.configs = self._load()
+        self.configs = super()._load()
 
     def __repr__(self):
         return f'CommandLine(parser={self.parser})'
+
+    def _load(self):
+        return self.configs
 
 
 class IniFile(Loader, AbstractConfigurationFileLoader):
@@ -147,16 +150,16 @@ class EnvFile(Loader, AbstractConfigurationFileLoader):
         """
         super().__init__(FileSource(filename), EnvFormat(), var_format)
         self.filename = filename
+        self.configs = {}
 
     def __repr__(self):
         return f'EnvFile("{self.filename}")'
 
-    @property
-    def configs(self):
+    def _load(self):
         if self._values is None:
-            return {}
+            self.configs.update(super()._load())
 
-        return self._values
+        return self.configs
 
 
 class RecursiveSearch(AbstractConfigurationLoader):
