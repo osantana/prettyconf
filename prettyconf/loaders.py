@@ -18,6 +18,12 @@ ContentT = TypeVar('ContentT')
 
 CONFIGS_REPLACEMENT = 'Read the values through the loader, and write a source to provide your own.'
 PARSER_REPLACEMENT = 'Use content_format.parser instead.'
+DEFAULT_REGION = 'us-east-1'
+DEFAULT_REGION_WARNING = (
+    f'AwsParameterStore without region_name uses {DEFAULT_REGION!r}. prettyconf 4.0 will leave the region to boto3, '
+    'which reads AWS_DEFAULT_REGION and the AWS configuration files. Pass region_name to keep a fixed region, or '
+    'region_name=None to leave it to boto3 now.'
+)
 
 
 def warn_deprecated_attribute(name, replacement):
@@ -303,13 +309,17 @@ class AwsParameterStore(Loader):
         path='/',
         aws_access_key_id=None,
         aws_secret_access_key=None,
-        region_name='us-east-1',
+        region_name=NOT_SET,
         endpoint_url=None,
     ):
         if not boto3:
             raise RuntimeError(
                 'AwsParameterStore requires [aws] feature. Please install it: "pip install prettyconf[aws]"'
             )
+
+        if isinstance(region_name, NotSet):
+            warnings.warn(DEFAULT_REGION_WARNING, DeprecationWarning, stacklevel=2)
+            region_name = DEFAULT_REGION
 
         super().__init__(ParameterStoreSource(path, self._get_client), KeyValueFormat())
         self.path = path

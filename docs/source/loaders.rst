@@ -256,8 +256,9 @@ part of AWS Systems Manager. If the parameter store cannot be reached, because
 of connectivity, unavailability or access permissions, the error ``boto3``
 raised reaches your code.
 The loader respects parameter hierarchies, performing non-recursive discoveries.
-The loader accepts AWS access secrets and region when instantiated, otherwise, it 
-will use system-wide defaults (if available).
+The loader accepts AWS access secrets when instantiated, otherwise, it
+will use system-wide defaults (if available). The region is ``us-east-1``
+unless you give another one in ``region_name``.
 The AWS parameter store supports three parameter types: ``String``, ``StringList`` 
 and ``SecureString``. All types are read as strings, however, decryption of 
 ``SecureStrings`` is not handled by the loader.
@@ -268,8 +269,15 @@ and ``SecureString``. All types are read as strings, however, decryption of
     from prettyconf.loaders import AwsParameterStore
 
 
-    config.loaders = [AwsParameterStore(path='/api')]
+    config.loaders = [AwsParameterStore(path='/api', region_name='us-east-1')]
     config('debug')  # will look for a parameter named "/api/debug" in the store
+
+.. deprecated:: 3.3.0
+    Leaving ``region_name`` out emits a ``DeprecationWarning``. The loader uses
+    ``us-east-1`` then, whatever ``AWS_DEFAULT_REGION`` and the AWS
+    configuration files say. In 4.0 the region is left to ``boto3``, which
+    reads both. Pass ``region_name`` to keep a fixed region, or
+    ``region_name=None`` to leave it to ``boto3`` already.
 
 .. versionchanged:: 3.1.0
     The loader used to be skipped when the parameter store could not be
