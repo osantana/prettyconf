@@ -71,6 +71,12 @@ passing, and should describe the change well enough that a reviewer does not
 need to open the linked issue. Releases are published to PyPI by GitHub
 Actions when a GitHub release is created, which is what ``make release`` does.
 
+4.0 is the last release that breaks compatibility, so a pull request cannot
+remove or rename what the documentation describes, or change a default. Add
+the new name next to the old one and make the old one emit a
+``DeprecationWarning``. The Compatibility page of the documentation has the
+rules.
+
 Every change a user can notice goes in ``CHANGES.txt``, under the version it
 will be released in. ``make release`` copies that section into the notes of the
 GitHub release, and ``make release-notes`` shows what it will copy.

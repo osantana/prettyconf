@@ -27,6 +27,10 @@
 
   Other changes:
 
+  - 4.0 is the last release that breaks compatibility. The new Compatibility
+    page of the docs says what that covers: what is public, that a deprecated
+    name is no longer removed, and that support for a Python version ends in
+    a minor release after its end of life.
   - Add ``DirectorySource``, which reads a directory with one file per
     setting, the way Docker and Kubernetes mount secrets:
     ``Loader(DirectorySource("/run/secrets"), KeyValueFormat())``. Each file is
