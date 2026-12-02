@@ -324,6 +324,11 @@ def test_loader_without_ttl_never_reads_the_source_again():
     assert source.reads == 1
 
 
+def test_fail_loader_ttl_given_by_position():
+    with pytest.raises(TypeError):
+        Loader(VaultSource({}), JsonFormat(), str, datetime.timedelta(minutes=5))  # ty: ignore[too-many-positional-arguments]
+
+
 def test_loader_reports_the_failure_of_a_refresh():
     class FailingLater(VaultSource):
         def read(self) -> str:

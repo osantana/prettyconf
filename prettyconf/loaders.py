@@ -43,6 +43,7 @@ class Loader(AbstractConfigurationLoader):
         source: AbstractSource[ContentT],
         content_format: AbstractFormat[ContentT],
         var_format: Callable[[str], str] = str,
+        *,
         ttl: datetime.timedelta = datetime.timedelta.max,
     ):
         self.source = source

@@ -38,8 +38,9 @@
     next lookup.
   - Add ``TomlFormat``, which reads a TOML document or one table of it:
     ``Loader(FileSource("pyproject.toml"), TomlFormat("tool.myapp"))``.
-  - ``Loader`` takes a ``ttl``. After that time the next lookup reads the
-    source again, for sources whose values change while the application runs.
+  - ``Loader`` takes a ``ttl``, as a keyword argument. After that time the next
+    lookup reads the source again, for sources whose values change while the
+    application runs.
   - ``config.json`` takes ``dict`` or ``list`` between brackets.
     ``config.json[dict]`` raises ``InvalidConfigurationError`` when the document
     is anything but a JSON object, and type checkers see ``dict[str, Any]``
