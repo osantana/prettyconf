@@ -3,7 +3,7 @@ import decimal
 import enum
 import urllib.parse
 from pathlib import Path
-from typing import assert_type
+from typing import Any, assert_type
 
 from prettyconf import config
 from prettyconf.casts import AbstractCast, Base64, Float, Integer, List, Timedelta
@@ -31,6 +31,9 @@ def _with_builtin_casts() -> None:
     assert_type(config('PIN', cast=config.base64[config.int]), int)
     assert_type(config('PORTS', cast=config.base64[config.list[config.int]]), list[int])
     assert_type(config('PIN', cast=config.base64[config.int], wrapper=config.secret), SecretValue[int])
+    assert_type(config('LIMITS', cast=config.json[dict]), dict[str, Any])
+    assert_type(config('HOSTS', cast=config.json[list]), list[Any])
+    assert_type(config('CREDENTIALS', cast=config.base64[config.json[dict]]), dict[str, Any])
 
 
 class _LogLevel(enum.Enum):

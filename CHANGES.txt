@@ -31,6 +31,11 @@
     ``Loader(FileSource("pyproject.toml"), TomlFormat("tool.myapp"))``.
   - ``Loader`` takes a ``ttl``. After that time the next lookup reads the
     source again, for sources whose values change while the application runs.
+  - ``config.json`` takes ``dict`` or ``list`` between brackets.
+    ``config.json[dict]`` raises ``InvalidConfigurationError`` when the document
+    is anything but a JSON object, and type checkers see ``dict[str, Any]``
+    where ``config.json`` alone gives ``Any``. Only the outside of the document
+    is checked.
   - Fix ``config.list`` and ``config.tuple`` receiving a value that already is
     a list or a tuple, as a ``default`` or from a JSON or TOML source. The
     elements were glued into one, so ``default=["a", "b"]`` came back as

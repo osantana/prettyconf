@@ -296,6 +296,18 @@ class Option(AbstractCast[T]):
 
 
 class JSON(AbstractCast[Any]):
+    @overload
+    def __getitem__(self, kind: type[dict]) -> 'JSONOf[dict[str, Any]]': ...
+
+    @overload
+    def __getitem__(self, kind: type[list]) -> 'JSONOf[list[Any]]': ...
+
+    def __getitem__(self, kind):
+        if kind is dict or kind is list:
+            return JSONOf(kind)
+
+        raise TypeError(f'{kind!r} is not dict or list, the kinds of JSON document config.json can check.')
+
     def __call__(self, value) -> Any:
         try:
             return json.loads(value)
@@ -303,6 +315,22 @@ class JSON(AbstractCast[Any]):
             raise InvalidConfigurationError('Value is not valid JSON') from ex
         except TypeError:
             return value
+
+
+class JSONOf(AbstractCast[T]):
+    def __init__(self, kind: type):
+        self.kind = kind
+        self.document = JSON()
+
+    def __repr__(self):
+        return f'JSONOf(kind={self.kind.__name__})'
+
+    def __call__(self, value) -> T:
+        document = self.document(value)
+        if not isinstance(document, self.kind):
+            raise InvalidConfigurationError(f'JSON document is not a {self.kind.__name__}')
+
+        return document
 
 
 class Base64(AbstractCast[ContentT]):

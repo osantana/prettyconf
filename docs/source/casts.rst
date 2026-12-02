@@ -43,6 +43,21 @@ list of integers, and ``config.base64[config.json]`` is a JSON document encoded
 as base64. Without the brackets, ``config.list`` and ``config.tuple`` return
 strings and ``config.base64`` returns ``bytes``.
 
+``config.json`` takes ``dict`` or ``list`` between brackets, to say what the
+document has to hold. ``config.json[dict]`` raises
+``InvalidConfigurationError`` for a document that is a list, a string or
+``null``, and a type checker sees a ``dict[str, Any]`` instead of ``Any``. Only
+the outside of the document is checked, so its keys and elements are still
+yours to check.
+
+.. code-block:: python
+
+    LIMITS = config("LIMITS", cast=config.json[dict])   # dict[str, Any]
+    HOSTS = config("HOSTS", cast=config.json[list])     # list[Any]
+
+.. versionadded:: 4.0.0
+    The ``dict`` and ``list`` between brackets of ``config.json``.
+
 There is also ``config.option``, which returns a value picked from the options
 you give:
 
