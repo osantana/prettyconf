@@ -19,6 +19,11 @@
     deprecated in 3.2.0. Use ``content_format.parser`` to reach the
     ``ConfigParser`` of an ``IniFile``. Read the values of a loader through the
     loader, and write a source to give a loader values of your own.
+  - ``AwsParameterStore`` without ``region_name`` leaves the region to
+    ``boto3``, which reads ``AWS_DEFAULT_REGION`` and the AWS configuration
+    files. It used ``us-east-1`` whatever they said, and emitted a
+    ``DeprecationWarning`` since 3.3.0. Pass ``region_name='us-east-1'`` to
+    keep reading from that region.
 
   Other changes:
 

@@ -256,8 +256,10 @@ part of AWS Systems Manager. If the parameter store cannot be reached, because
 of connectivity, unavailability or access permissions, the error ``boto3``
 raised reaches your code.
 The loader respects parameter hierarchies, performing non-recursive discoveries.
-The loader accepts AWS access secrets and region when instantiated, otherwise, it 
-will use system-wide defaults (if available).
+The loader accepts AWS access secrets and region when instantiated, otherwise, it
+will use system-wide defaults (if available). Without ``region_name`` the
+region is the one ``boto3`` finds in ``AWS_DEFAULT_REGION`` or in the AWS
+configuration files, and ``boto3`` raises ``NoRegionError`` when there is none.
 The AWS parameter store supports three parameter types: ``String``, ``StringList`` 
 and ``SecureString``. All types are read as strings, however, decryption of 
 ``SecureStrings`` is not handled by the loader.
@@ -277,3 +279,9 @@ and ``SecureString``. All types are read as strings, however, decryption of
     ``default`` of every setting and nothing reported it. If you run the same
     code where there is no access to AWS, on your machine for example, leave
     the loader out of ``config.loaders`` there.
+
+.. versionchanged:: 4.0.0
+    Without ``region_name`` the loader used ``us-east-1``, whatever
+    ``AWS_DEFAULT_REGION`` and the AWS configuration files said. Leaving it out
+    emitted a ``DeprecationWarning`` since 3.3.0. Pass
+    ``region_name='us-east-1'`` to keep reading from that region.

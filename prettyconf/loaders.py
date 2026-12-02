@@ -265,7 +265,7 @@ class AwsParameterStore(Loader):
         path='/',
         aws_access_key_id=None,
         aws_secret_access_key=None,
-        region_name='us-east-1',
+        region_name=None,
         endpoint_url=None,
     ):
         if not boto3:

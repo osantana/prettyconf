@@ -2,8 +2,9 @@ import importlib
 import sys
 from unittest import mock
 
+import boto3
 import pytest
-from botocore.exceptions import BotoCoreError
+from botocore.exceptions import BotoCoreError, NoRegionError
 
 from prettyconf.loaders import AwsParameterStore
 
@@ -56,6 +57,42 @@ def boto_not_installed():
 def test_create_loader_boto_not_installed(boto_not_installed):
     with pytest.raises(RuntimeError):
         AwsParameterStore()
+
+
+def client_region(loader):
+    client = loader.source.get_client()
+    return client.meta.region_name
+
+
+@pytest.fixture
+def aws_not_configured(monkeypatch, tmp_path):
+    for name in ('AWS_DEFAULT_REGION', 'AWS_PROFILE'):
+        monkeypatch.delenv(name, raising=False)
+
+    monkeypatch.setenv('AWS_CONFIG_FILE', str(tmp_path / 'config'))
+    monkeypatch.setenv('AWS_SHARED_CREDENTIALS_FILE', str(tmp_path / 'credentials'))
+    monkeypatch.setattr(boto3, 'DEFAULT_SESSION', None)
+
+
+def test_region_is_left_to_boto3(aws_not_configured, monkeypatch):
+    monkeypatch.setenv('AWS_DEFAULT_REGION', 'sa-east-1')
+
+    assert client_region(AwsParameterStore()) == 'sa-east-1'
+    assert client_region(AwsParameterStore(region_name=None)) == 'sa-east-1'
+
+
+def test_region_given_wins_over_the_environment(aws_not_configured, monkeypatch):
+    monkeypatch.setenv('AWS_DEFAULT_REGION', 'sa-east-1')
+
+    assert client_region(AwsParameterStore(region_name='eu-west-1')) == 'eu-west-1'
+    assert client_region(AwsParameterStore('/', None, None, 'eu-west-1')) == 'eu-west-1'
+
+
+def test_fail_region_not_set_anywhere(aws_not_configured):
+    loader = AwsParameterStore()
+
+    with pytest.raises(NoRegionError):
+        client_region(loader)
 
 
 @mock.patch('prettyconf.loaders.boto3')
