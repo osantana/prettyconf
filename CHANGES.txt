@@ -52,6 +52,17 @@
     ``["ab"]``, and a list of numbers raised ``TypeError``. Each element now
     goes through the element cast.
 
+3.3.0
+=====
+
+  Deprecations:
+
+  - ``AwsParameterStore`` emits a ``DeprecationWarning`` when ``region_name``
+    is left out. It uses ``us-east-1`` then, whatever ``AWS_DEFAULT_REGION``
+    and the AWS configuration files say. In 4.0 the region is left to
+    ``boto3``, which reads both. Pass ``region_name`` to keep a fixed region,
+    or ``region_name=None`` to leave it to ``boto3`` already.
+
 3.2.0
 =====
 
