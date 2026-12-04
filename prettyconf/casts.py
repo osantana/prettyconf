@@ -220,6 +220,9 @@ class DelimitedSequence(AbstractCast[T]):
         if isinstance(value, (list, tuple)):
             return [self.cast(element) for element in value]
 
+        if not isinstance(value, str):
+            raise InvalidConfigurationError('Value is not a valid sequence')
+
         return [self.cast(element.strip()) for element in self._split(value)]
 
     def _split(self, string) -> list[str]:
