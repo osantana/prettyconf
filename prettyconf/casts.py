@@ -200,8 +200,7 @@ class Boolean(AbstractCast[bool]):
 
     def __init__(self, values=None):
         self.values = dict(self.default_values)
-        if isinstance(values, dict):
-            self.values.update(values)
+        self.values.update(values or {})
 
     def __call__(self, value) -> bool:
         try:

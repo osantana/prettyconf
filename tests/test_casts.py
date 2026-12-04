@@ -1,5 +1,6 @@
 import base64
 import textwrap
+import types
 
 import pytest
 
@@ -61,6 +62,34 @@ def test_more_valid_boolean_values():
     assert boolean('yes')
     assert not boolean('disabled')
     assert not boolean('no')
+
+
+@pytest.mark.parametrize(
+    'values',
+    [
+        types.MappingProxyType({'enabled': True, 'disabled': False}),
+        [('enabled', True), ('disabled', False)],
+        (('enabled', True), ('disabled', False)),
+    ],
+)
+def test_more_valid_boolean_values_in_anything_a_dict_is_built_from(values):
+    boolean = Boolean(values)
+
+    assert boolean('enabled')
+    assert boolean('yes')
+    assert not boolean('disabled')
+    assert not boolean('no')
+
+
+@pytest.mark.parametrize('values', [None, {}, []])
+def test_boolean_cast_without_more_values_keeps_the_default_ones(values):
+    assert Boolean(values).values == Boolean.default_values
+
+
+@pytest.mark.parametrize('values', [42, ['enabled'], 'enabled'])
+def test_fail_boolean_values_that_a_dict_cannot_be_built_from(values):
+    with pytest.raises((TypeError, ValueError)):
+        Boolean(values)
 
 
 def test_custom_boolean_values_do_not_leak_into_other_instances():
