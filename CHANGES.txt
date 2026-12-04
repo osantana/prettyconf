@@ -6,6 +6,11 @@
     elements were glued into one, so ``default=["a", "b"]`` came back as
     ``["ab"]``, and a list of numbers raised ``TypeError``. Each element now
     goes through the element cast.
+  - Fix ``config.list`` and ``config.tuple`` given a value that is neither text
+    nor a sequence, such as ``default=None``. They raised a ``TypeError`` that
+    did not name the setting, or returned the keys of a ``dict`` glued into one
+    element. They now raise ``InvalidConfigurationError``, as the other casts
+    do.
 
 3.3.0
 =====

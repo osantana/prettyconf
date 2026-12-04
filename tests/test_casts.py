@@ -397,6 +397,18 @@ def test_default_that_is_a_list_goes_through_the_list_cast_unchanged():
     assert config('MISSING_PORTS', default=[80, 443], cast=config.list[config.int]) == [80, 443]
 
 
+@pytest.mark.parametrize('cast', [List(), Tuple(), List()[Integer()]])
+@pytest.mark.parametrize('value', [None, 42, 1.5, b'a,b', {'a': 1}, {'a', 'b'}])
+def test_fail_sequence_cast_given_what_is_not_text_or_a_sequence(cast, value):
+    with pytest.raises(InvalidConfigurationError, match='not a valid sequence'):
+        cast(value)
+
+
+def test_fail_default_that_is_none_through_the_list_cast_names_the_setting():
+    with pytest.raises(InvalidConfigurationError, match="Configuration 'MISSING_HOSTS' is invalid"):
+        config('MISSING_HOSTS', default=None, cast=config.list)
+
+
 def test_sequence_cast_warns_about_an_element_cast_that_is_not_a_cast():
     with pytest.warns(DeprecationWarning, match=r'config\.int') as caught:
         List()[int]
