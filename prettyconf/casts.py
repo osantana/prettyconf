@@ -200,8 +200,7 @@ class Boolean(AbstractCast[bool]):
 
     def __init__(self, values=None):
         self.values = dict(self.default_values)
-        if isinstance(values, dict):
-            self.values.update(values)
+        self.values.update(values or {})
 
     def __call__(self, value) -> bool:
         try:
@@ -216,7 +215,16 @@ class DelimitedSequence(AbstractCast[T]):
         self.quotes = quotes
         self.cast: Callable[..., Any] = str
 
-    def _parse(self, string) -> list[Any]:
+    def _parse(self, value) -> list[Any]:
+        if isinstance(value, (list, tuple)):
+            return [self.cast(element) for element in value]
+
+        if not isinstance(value, str):
+            raise InvalidConfigurationError('Value is not a valid sequence')
+
+        return [self.cast(element.strip()) for element in self._split(value)]
+
+    def _split(self, string) -> list[str]:
         elements = []
         element = []
         quote = ''
@@ -248,7 +256,7 @@ class DelimitedSequence(AbstractCast[T]):
         if element:
             elements.append(''.join(element))
 
-        return [self.cast(e.strip()) for e in elements]
+        return elements
 
 
 class ListOf(DelimitedSequence[list[U]]):

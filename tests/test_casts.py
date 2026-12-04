@@ -1,5 +1,6 @@
 import base64
 import textwrap
+import types
 
 import pytest
 
@@ -61,6 +62,34 @@ def test_more_valid_boolean_values():
     assert boolean('yes')
     assert not boolean('disabled')
     assert not boolean('no')
+
+
+@pytest.mark.parametrize(
+    'values',
+    [
+        types.MappingProxyType({'enabled': True, 'disabled': False}),
+        [('enabled', True), ('disabled', False)],
+        (('enabled', True), ('disabled', False)),
+    ],
+)
+def test_more_valid_boolean_values_in_anything_a_dict_is_built_from(values):
+    boolean = Boolean(values)
+
+    assert boolean('enabled')
+    assert boolean('yes')
+    assert not boolean('disabled')
+    assert not boolean('no')
+
+
+@pytest.mark.parametrize('values', [None, {}, []])
+def test_boolean_cast_without_more_values_keeps_the_default_ones(values):
+    assert Boolean(values).values == Boolean.default_values
+
+
+@pytest.mark.parametrize('values', [42, ['enabled'], 'enabled'])
+def test_fail_boolean_values_that_a_dict_cannot_be_built_from(values):
+    with pytest.raises((TypeError, ValueError)):
+        Boolean(values)
 
 
 def test_custom_boolean_values_do_not_leak_into_other_instances():
@@ -368,6 +397,45 @@ def test_sequence_cast_shortcut_is_not_changed_by_an_element_cast():
 def test_fail_invalid_element_in_a_sequence_cast():
     with pytest.raises(InvalidConfigurationError):
         List()[Integer()]('1, two')
+
+
+@pytest.mark.parametrize(
+    ('cast', 'value', 'result'),
+    [
+        (List(), ['a', 'b'], ['a', 'b']),
+        (List(), ('a', 'b'), ['a', 'b']),
+        (List(), [80, 443], ['80', '443']),
+        (List(), [], []),
+        (List()[Integer()], [80, '443'], [80, 443]),
+        (Tuple(), ['a', 'b'], ('a', 'b')),
+        (Tuple()[Integer()], (80, 443), (80, 443)),
+        (List(), [' padded ', 'a,b'], [' padded ', 'a,b']),
+    ],
+)
+def test_sequence_cast_takes_a_value_that_already_is_a_sequence(cast, value, result):
+    assert cast(value) == result
+
+
+def test_sequence_cast_checks_the_elements_of_a_sequence():
+    with pytest.raises(InvalidConfigurationError, match='not a valid integer'):
+        List()[Integer()]([80, 'https'])
+
+
+def test_default_that_is_a_list_goes_through_the_list_cast_unchanged():
+    assert config('MISSING_HOSTS', default=['a', 'b'], cast=config.list) == ['a', 'b']
+    assert config('MISSING_PORTS', default=[80, 443], cast=config.list[config.int]) == [80, 443]
+
+
+@pytest.mark.parametrize('cast', [List(), Tuple(), List()[Integer()]])
+@pytest.mark.parametrize('value', [None, 42, 1.5, b'a,b', {'a': 1}, {'a', 'b'}])
+def test_fail_sequence_cast_given_what_is_not_text_or_a_sequence(cast, value):
+    with pytest.raises(InvalidConfigurationError, match='not a valid sequence'):
+        cast(value)
+
+
+def test_fail_default_that_is_none_through_the_list_cast_names_the_setting():
+    with pytest.raises(InvalidConfigurationError, match="Configuration 'MISSING_HOSTS' is invalid"):
+        config('MISSING_HOSTS', default=None, cast=config.list)
 
 
 def test_sequence_cast_warns_about_an_element_cast_that_is_not_a_cast():
