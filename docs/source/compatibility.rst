@@ -47,6 +47,19 @@ settings use, run them with the warnings turned into errors:
 
     python -W error::DeprecationWarning manage.py check
 
+Upgrading to 4.0
+~~~~~~~~~~~~~~~~
+
+What 4.0 removes or changes was announced by a ``DeprecationWarning`` in 3.x,
+apart from the end of support for Python 3.10. So the upgrade has two steps:
+
+#. Install the last 3.x release, with ``pip install "prettyconf<4"``. Run your
+   settings and your tests with the warnings turned into errors, as shown
+   above, and fix what is reported.
+#. Install 4.0.
+
+The :doc:`changelog` lists each change of 4.0 with what to use in its place.
+
 Fixes that change behaviour
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

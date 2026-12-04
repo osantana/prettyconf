@@ -1,6 +1,14 @@
 4.0.0
 =====
 
+  Upgrading:
+
+  - Install the last 3.x release first, with ``pip install "prettyconf<4"``,
+    and run your settings and your tests with
+    ``python -W error::DeprecationWarning``. What this release removes or
+    changes emits a ``DeprecationWarning`` there, apart from the end of
+    support for Python 3.10. Fix what is reported, then install 4.0.
+
   Backward incompatible changes:
 
   - Drop support for Python 3.10, which reached its end of life in October
