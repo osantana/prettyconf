@@ -1,3 +1,12 @@
+3.3.1
+=====
+
+  - Fix ``config.list`` and ``config.tuple`` receiving a value that already is
+    a list or a tuple, as a ``default`` or from a ``JsonFormat`` source. The
+    elements were glued into one, so ``default=["a", "b"]`` came back as
+    ``["ab"]``, and a list of numbers raised ``TypeError``. Each element now
+    goes through the element cast.
+
 3.3.0
 =====
 

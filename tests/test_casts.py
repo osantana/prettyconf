@@ -370,6 +370,33 @@ def test_fail_invalid_element_in_a_sequence_cast():
         List()[Integer()]('1, two')
 
 
+@pytest.mark.parametrize(
+    ('cast', 'value', 'result'),
+    [
+        (List(), ['a', 'b'], ['a', 'b']),
+        (List(), ('a', 'b'), ['a', 'b']),
+        (List(), [80, 443], ['80', '443']),
+        (List(), [], []),
+        (List()[Integer()], [80, '443'], [80, 443]),
+        (Tuple(), ['a', 'b'], ('a', 'b')),
+        (Tuple()[Integer()], (80, 443), (80, 443)),
+        (List(), [' padded ', 'a,b'], [' padded ', 'a,b']),
+    ],
+)
+def test_sequence_cast_takes_a_value_that_already_is_a_sequence(cast, value, result):
+    assert cast(value) == result
+
+
+def test_sequence_cast_checks_the_elements_of_a_sequence():
+    with pytest.raises(InvalidConfigurationError, match='not a valid integer'):
+        List()[Integer()]([80, 'https'])
+
+
+def test_default_that_is_a_list_goes_through_the_list_cast_unchanged():
+    assert config('MISSING_HOSTS', default=['a', 'b'], cast=config.list) == ['a', 'b']
+    assert config('MISSING_PORTS', default=[80, 443], cast=config.list[config.int]) == [80, 443]
+
+
 def test_sequence_cast_warns_about_an_element_cast_that_is_not_a_cast():
     with pytest.warns(DeprecationWarning, match=r'config\.int') as caught:
         List()[int]
