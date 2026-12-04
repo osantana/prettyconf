@@ -1,12 +1,12 @@
 import argparse
+import datetime
 import json
-from configparser import ConfigParser
 
 import pytest
 
 from prettyconf import NOT_SET, Configuration, loaders, sources
 from prettyconf.exceptions import InvalidConfigurationFileError, MissingSettingsSectionError, SourceNotFoundError
-from prettyconf.formats import AbstractFormat, EnvFormat, IniFormat, JsonFormat, KeyValueFormat
+from prettyconf.formats import AbstractFormat, EnvFormat, IniFormat, JsonFormat, KeyValueFormat, TomlFormat
 from prettyconf.loaders import (
     AbstractConfigurationFileLoader,
     AbstractConfigurationLoader,
@@ -14,9 +14,15 @@ from prettyconf.loaders import (
     EnvFile,
     IniFile,
     Loader,
-    RecursiveSearch,
 )
-from prettyconf.sources import AbstractSource, CommandLineSource, EnvironmentSource, FileSource, ParameterStoreSource
+from prettyconf.sources import (
+    AbstractSource,
+    CommandLineSource,
+    DirectorySource,
+    EnvironmentSource,
+    FileSource,
+    ParameterStoreSource,
+)
 
 
 class VaultSource(AbstractSource[str]):
@@ -255,91 +261,13 @@ def test_inifile_format_parser_can_be_configured_before_the_file_is_read(tmp_pat
     assert (loader.filename, loader.section) == (path, 'settings')
 
 
-def test_inifile_parser_still_works_but_is_deprecated(tmp_path):
-    path = tmp_path / 'settings.ini'
-    path.write_text('[settings]\nDebug = on\n')
-    loader = IniFile(path)
-
-    with pytest.warns(DeprecationWarning, match=r'IniFile\.parser is deprecated.*content_format\.parser') as caught:
-        loader.parser.optionxform = str
-
-    assert caught[0].filename == __file__
-    assert loader['Debug'] == 'on'
-    assert 'DEBUG' not in loader
-
-    replacement = ConfigParser()
-    with pytest.warns(DeprecationWarning, match=r'IniFile\.parser'):
-        loader.parser = replacement
-
-    assert loader.content_format.parser is replacement
-
-
-def test_envfile_configs_still_works_but_is_deprecated(tmp_path):
-    path = tmp_path / '.env'
-    path.write_text('SPAM=eggs\n')
-    loader = EnvFile(path)
-
-    with pytest.warns(DeprecationWarning, match=r'EnvFile\.configs is deprecated.*4\.0') as caught:
-        assert loader.configs == {}
-
-    assert caught[0].filename == __file__
-
-    with pytest.warns(DeprecationWarning, match=r'EnvFile\.configs'):
-        loader.configs['BEFORE'] = 'kept'
-
-    assert (loader['before'], loader['spam']) == ('kept', 'eggs')
-
-    with pytest.warns(DeprecationWarning, match=r'EnvFile\.configs'):
-        assert loader.configs == {'BEFORE': 'kept', 'SPAM': 'eggs'}
-
-    with pytest.warns(DeprecationWarning, match=r'EnvFile\.configs') as caught:
-        loader.configs = {'SPAM': 'ham'}
-
-    assert caught[0].filename == __file__
-    assert loader['spam'] == 'ham'
-    assert loader.filename == path
-
-
-def test_command_line_configs_still_works_but_is_deprecated():
+def test_attributes_deprecated_in_3_2_are_gone(tmp_path):
     def get_args(parser):
         return {'var': 'value'}
 
-    loader = CommandLine(argparse.ArgumentParser(), get_args=get_args)
-
-    with pytest.warns(DeprecationWarning, match=r'CommandLine\.configs is deprecated.*4\.0') as caught:
-        loader.configs['added'] = 'by hand'
-
-    assert caught[0].filename == __file__
-    assert loader['added'] == 'by hand'
-
-    with pytest.warns(DeprecationWarning, match=r'CommandLine\.configs'):
-        loader.configs = {'var': 'replaced'}
-
-    assert loader['var'] == 'replaced'
-    assert 'added' not in loader
-
-
-def test_loaders_do_not_use_their_own_deprecated_attributes(tmp_path, recwarn):
-    inifile = tmp_path / 'settings.ini'
-    inifile.write_text('[settings]\nDebug = on\n')
-    envfile = tmp_path / '.env'
-    envfile.write_text('SPAM=eggs\n')
-
-    def get_args(parser):
-        return {'var': 'value'}
-
-    for loader, name in (
-        (IniFile(inifile), 'debug'),
-        (EnvFile(envfile), 'spam'),
-        (CommandLine(argparse.ArgumentParser(), get_args=get_args), 'var'),
-    ):
-        assert loader.check()
-        assert name in loader
-        assert loader[name]
-        assert repr(loader)
-
-    assert Configuration(loaders=[RecursiveSearch(tmp_path, root_path=tmp_path)])('SPAM') == 'eggs'
-    assert not recwarn.list
+    assert not hasattr(IniFile(tmp_path / 'settings.ini'), 'parser')
+    assert not hasattr(EnvFile(tmp_path / '.env'), 'configs')
+    assert not hasattr(CommandLine(argparse.ArgumentParser(), get_args=get_args), 'configs')
 
 
 def test_command_line_reads_the_arguments_when_it_is_created():
@@ -355,7 +283,188 @@ def test_command_line_reads_the_arguments_when_it_is_created():
     assert calls == [parser]
     assert loader.parser is parser
     assert loader['var'] == 'value'
+    assert 'missing' not in loader
     assert calls == [parser]
+
+
+class Clock(Loader):
+    now = 0.0
+
+    def _now(self):
+        return self.now
+
+
+def test_loader_reads_the_source_again_after_its_ttl():
+    source = VaultSource({'STAGE': 'first'})
+    loader = Clock(source, JsonFormat(), ttl=datetime.timedelta(minutes=5))
+
+    assert loader['STAGE'] == 'first'
+    source.secrets = {'STAGE': 'rotated'}
+
+    loader.now = 299
+    assert loader['STAGE'] == 'first'
+    assert source.reads == 1
+
+    loader.now = 300
+    assert loader['STAGE'] == 'rotated'
+    assert source.reads == 2
+
+    loader.now = 599
+    assert 'STAGE' in loader
+    assert source.reads == 2
+
+
+def test_loader_without_ttl_never_reads_the_source_again():
+    source = VaultSource({'STAGE': 'first'})
+    loader = Clock(source, JsonFormat())
+
+    assert loader['STAGE'] == 'first'
+    loader.now = 10.0**12
+    assert loader['STAGE'] == 'first'
+    assert source.reads == 1
+
+
+def test_fail_loader_ttl_given_by_position():
+    with pytest.raises(TypeError):
+        Loader(VaultSource({}), JsonFormat(), str, datetime.timedelta(minutes=5))  # ty: ignore[too-many-positional-arguments]
+
+
+def test_loader_reports_the_failure_of_a_refresh():
+    class FailingLater(VaultSource):
+        def read(self) -> str:
+            if self.reads:
+                raise PermissionError('token expired')
+
+            return super().read()
+
+    loader = Clock(FailingLater({'STAGE': 'first'}), JsonFormat(), ttl=datetime.timedelta(seconds=1))
+
+    assert loader['STAGE'] == 'first'
+    loader.now = 2
+    with pytest.raises(PermissionError, match='token expired'):
+        loader['STAGE']
+
+
+def test_directory_source_reads_one_file_per_setting(tmp_path):
+    (tmp_path / 'db_host').write_text('db.internal\n')
+    (tmp_path / 'api_key').write_text('abc')
+    (tmp_path / '.hidden').write_text('no')
+    (tmp_path / '..data').mkdir()
+    (tmp_path / 'nested').mkdir()
+    (tmp_path / 'nested' / 'inner').write_text('no')
+    values = DirectorySource(tmp_path).read()
+
+    assert values['db_host'] == 'db.internal'
+    assert values['api_key'] == 'abc'
+    assert sorted(values) == ['api_key', 'db_host']
+    assert len(values) == 2
+    assert 'db_host' in values
+    assert str(DirectorySource(tmp_path)) == str(tmp_path)
+
+
+@pytest.mark.parametrize('name', ['missing', '.hidden', '..data', 'nested', 'nested/inner', '../outside', ''])
+def test_directory_source_only_answers_for_the_files_in_it(tmp_path, name):
+    directory = tmp_path / 'secrets'
+    directory.mkdir()
+    (directory / '.hidden').write_text('no')
+    (directory / '..data').mkdir()
+    (directory / 'nested').mkdir()
+    (directory / 'nested' / 'inner').write_text('no')
+    (tmp_path / 'outside').write_text('no')
+    values = DirectorySource(directory).read()
+
+    assert name not in values
+    with pytest.raises(KeyError):
+        values[name]
+
+
+def test_directory_source_sees_a_secret_that_was_rotated(tmp_path):
+    rotating = tmp_path / 'STAGE'
+    rotating.write_text('first')
+    loader = Loader(DirectorySource(tmp_path), KeyValueFormat())
+
+    assert loader['STAGE'] == 'first'
+    rotating.write_text('rotated')
+    (tmp_path / 'ADDED').write_text('later')
+
+    assert loader['STAGE'] == 'rotated'
+    assert loader['ADDED'] == 'later'
+
+
+def test_directory_source_keeps_everything_but_the_line_break_at_the_end(tmp_path):
+    (tmp_path / 'KEY').write_text('  two\nlines  \r\n\n')
+
+    assert DirectorySource(tmp_path).read()['KEY'] == '  two\nlines  '
+
+
+def test_directory_source_does_not_read_a_file_to_say_it_exists(tmp_path):
+    (tmp_path / 'KEYSTORE').write_bytes(b'\xff\xfe\x00binary')
+    values = DirectorySource(tmp_path).read()
+
+    assert 'KEYSTORE' in values
+    with pytest.raises(InvalidConfigurationFileError, match='KEYSTORE'):
+        values['KEYSTORE']
+
+
+def test_directory_that_does_not_exist_is_skipped(tmp_path):
+    with pytest.raises(SourceNotFoundError):
+        DirectorySource(tmp_path / 'missing').read()
+
+    config = Configuration(loaders=[Loader(DirectorySource(tmp_path / 'missing'), KeyValueFormat())])
+    assert config('TOKEN', default='fallback') == 'fallback'
+
+
+def test_directory_source_in_a_configuration(tmp_path):
+    (tmp_path / 'db_password').write_text('hunter2\n')
+    config = Configuration(loaders=[Loader(DirectorySource(tmp_path), KeyValueFormat(), str.lower)])
+
+    assert config('DB_PASSWORD', wrapper=config.secret).reveal() == 'hunter2'
+
+
+def test_toml_format():
+    values = TomlFormat().parse('debug = true\nport = 8080\nhosts = ["a", "b"]\n')
+
+    assert values == {'debug': True, 'port': 8080, 'hosts': ['a', 'b']}
+
+
+def test_toml_format_reads_a_table():
+    content = '[project]\nname = "spam"\n\n[tool.myapp]\ndebug = true\n\n[tool.myapp.database]\nhost = "db"\n'
+
+    assert TomlFormat('tool.myapp').parse(content)['debug'] is True
+    assert TomlFormat('tool.myapp.database').parse(content) == {'host': 'db'}
+    assert TomlFormat('project').parse(content) == {'name': 'spam'}
+
+
+@pytest.mark.parametrize('table', ['tool.other', 'missing', 'project.name', 'tool.myapp.debug.deeper'])
+def test_fail_toml_format_without_the_table(table):
+    content = '[project]\nname = "spam"\n\n[tool.myapp]\ndebug = true\n'
+
+    with pytest.raises(MissingSettingsSectionError, match=rf'^Missing \[{table}\] table$'):
+        TomlFormat(table).parse(content)
+
+
+def test_fail_invalid_toml_format():
+    with pytest.raises(InvalidConfigurationFileError, match=r'^Invalid TOML content$'):
+        TomlFormat().parse('debug = \n')
+
+
+def test_toml_values_reach_the_casts_already_typed(tmp_path):
+    path = tmp_path / 'pyproject.toml'
+    path.write_text('[tool.myapp]\ndebug = true\nport = 8080\ntimeout = 30\nhosts = ["a", "b"]\n')
+    config = Configuration(loaders=[Loader(FileSource(path), TomlFormat('tool.myapp'))])
+
+    assert config('debug', cast=config.boolean) is True
+    assert config('port', cast=config.int) == 8080
+    assert config('timeout', cast=config.timedelta) == datetime.timedelta(seconds=30)
+    assert config('hosts') == ['a', 'b']
+
+
+def test_toml_loader_names_the_file_when_the_table_is_missing(tmp_path):
+    (tmp_path / 'pyproject.toml').write_text('[project]\nname = "spam"\n')
+    loader = Loader(FileSource(tmp_path / 'pyproject.toml'), TomlFormat('tool.myapp'))
+
+    with pytest.raises(MissingSettingsSectionError, match=r'pyproject\.toml'):
+        loader['debug']
 
 
 def test_custom_loader_overriding_check_is_still_respected(tmp_path):

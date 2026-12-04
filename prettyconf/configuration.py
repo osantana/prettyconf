@@ -21,7 +21,7 @@ from .casts import (
     Path,
     Timedelta,
     Tuple,
-    warn_unless_cast,
+    require_cast,
 )
 from .exceptions import InvalidConfigurationError, UnknownConfigurationError
 from .loaders import Environment, RecursiveSearch
@@ -109,9 +109,6 @@ class Configuration:
     def __call__(self, item: str, cast: AbstractCast[T], *, default: Any = ...) -> T: ...
 
     @overload
-    def __call__(self, item: str, cast: Callable[..., T], *, default: Any = ...) -> T: ...
-
-    @overload
     def __call__(self, item: str, *, wrapper: type[SecretValue[Any]]) -> SecretValue[str]: ...
 
     @overload
@@ -124,23 +121,15 @@ class Configuration:
 
     @overload
     def __call__(
-        self, item: str, cast: Callable[..., T], *, default: Any = ..., wrapper: type[SecretValue[Any]]
-    ) -> SecretValue[T]: ...
-
-    @overload
-    def __call__(
-        self, item: str, cast: Callable[..., Any] = ..., *, default: Any = ..., wrapper: Callable[..., W]
+        self, item: str, cast: AbstractCast[Any] = ..., *, default: Any = ..., wrapper: Callable[..., W]
     ) -> W: ...
 
     def __call__(self, item, cast=_unchanged, *, default=_NOT_GIVEN, wrapper=_unchanged):
-        if not callable(cast):
-            raise TypeError('Cast must be callable')
+        if cast is not _unchanged:
+            require_cast(cast)
 
         if not callable(wrapper):
             raise TypeError('Wrapper must be callable')
-
-        if cast is not _unchanged:
-            warn_unless_cast(cast)
 
         item = self.prefix + item
 

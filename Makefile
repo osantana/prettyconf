@@ -17,7 +17,7 @@ RELEASE_NOTES = .make/release-notes.md
 # The supported interpreters are declared once, in the package classifiers.
 PYTHON_VERSIONS = $(shell sed -n 's/.*Programming Language :: Python :: \(3\.[0-9][0-9]*\)".*/\1/p' pyproject.toml)
 
-# Run any target against another interpreter with `make test PYTHON=3.10`. Each
+# Run any target against another interpreter with `make test PYTHON=3.11`. Each
 # version gets its own virtualenv, so switching back and forth does not rebuild
 # the default environment. The setup stamp lives inside the virtualenv on
 # purpose: removing the virtualenv has to invalidate it, or the next run would

@@ -1,4 +1,5 @@
-import warnings
+import datetime
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import TypeVar
@@ -15,23 +16,6 @@ from .sources import AbstractSource, CommandLineSource, EnvironmentSource, FileS
 from .sources import NotSet as NotSet  # noqa: PLC0414 - re-exported, it has always been importable from here
 
 ContentT = TypeVar('ContentT')
-
-CONFIGS_REPLACEMENT = 'Read the values through the loader, and write a source to provide your own.'
-PARSER_REPLACEMENT = 'Use content_format.parser instead.'
-DEFAULT_REGION = 'us-east-1'
-DEFAULT_REGION_WARNING = (
-    f'AwsParameterStore without region_name uses {DEFAULT_REGION!r}. prettyconf 4.0 will leave the region to boto3, '
-    'which reads AWS_DEFAULT_REGION and the AWS configuration files. Pass region_name to keep a fixed region, or '
-    'region_name=None to leave it to boto3 now.'
-)
-
-
-def warn_deprecated_attribute(name, replacement):
-    warnings.warn(
-        f'{name} is deprecated and will be removed in prettyconf 4.0. {replacement}',
-        DeprecationWarning,
-        stacklevel=3,
-    )
 
 
 class AbstractConfigurationLoader:
@@ -59,17 +43,30 @@ class Loader(AbstractConfigurationLoader):
         source: AbstractSource[ContentT],
         content_format: AbstractFormat[ContentT],
         var_format: Callable[[str], str] = str,
+        *,
+        ttl: datetime.timedelta = datetime.timedelta.max,
     ):
         self.source = source
         self.content_format = content_format
         self.var_format = var_format
+        self.ttl = ttl
         self._values = None
+        self._loaded_at = 0.0
 
     def __repr__(self):
         return f'{type(self).__name__}(source={self.source})'
 
+    def _now(self):
+        return time.monotonic()
+
+    def _is_fresh(self):
+        if self._values is None:
+            return False
+
+        return self._now() - self._loaded_at < self.ttl.total_seconds()
+
     def _load(self):
-        if self._values is not None:
+        if self._is_fresh():
             return self._values
 
         content = self.source.read()
@@ -78,6 +75,7 @@ class Loader(AbstractConfigurationLoader):
         except InvalidConfigurationFileError as ex:
             raise type(ex)(f'{ex} in {self.source}') from ex
 
+        self._loaded_at = self._now()
         return self._values
 
     def check(self):
@@ -115,23 +113,10 @@ class CommandLine(Loader):
         """
         super().__init__(CommandLineSource(parser, get_args), KeyValueFormat())
         self.parser = parser
-        self._configs = super()._load()
+        self._load()
 
     def __repr__(self):
         return f'CommandLine(parser={self.parser})'
-
-    @property
-    def configs(self):
-        warn_deprecated_attribute('CommandLine.configs', CONFIGS_REPLACEMENT)
-        return self._configs
-
-    @configs.setter
-    def configs(self, values):
-        warn_deprecated_attribute('CommandLine.configs', CONFIGS_REPLACEMENT)
-        self._configs = values
-
-    def _load(self):
-        return self._configs
 
 
 class IniFile(Loader, AbstractConfigurationFileLoader):
@@ -143,23 +128,12 @@ class IniFile(Loader, AbstractConfigurationFileLoader):
         :param str section: Section name inside the config file.
         :param function var_format: A function to pre-format variable names.
         """
-        self._ini_format = IniFormat(section)
-        super().__init__(FileSource(filename), self._ini_format, var_format)
+        super().__init__(FileSource(filename), IniFormat(section), var_format)
         self.filename = filename
         self.section = section
 
     def __repr__(self):
         return f'IniFile("{self.filename}")'
-
-    @property
-    def parser(self):
-        warn_deprecated_attribute('IniFile.parser', PARSER_REPLACEMENT)
-        return self._ini_format.parser
-
-    @parser.setter
-    def parser(self, parser):
-        warn_deprecated_attribute('IniFile.parser', PARSER_REPLACEMENT)
-        self._ini_format.parser = parser
 
 
 class Environment(Loader):
@@ -187,26 +161,9 @@ class EnvFile(Loader, AbstractConfigurationFileLoader):
         """
         super().__init__(FileSource(filename), EnvFormat(), var_format)
         self.filename = filename
-        self._configs = {}
 
     def __repr__(self):
         return f'EnvFile("{self.filename}")'
-
-    @property
-    def configs(self):
-        warn_deprecated_attribute('EnvFile.configs', CONFIGS_REPLACEMENT)
-        return self._configs
-
-    @configs.setter
-    def configs(self, values):
-        warn_deprecated_attribute('EnvFile.configs', CONFIGS_REPLACEMENT)
-        self._configs = values
-
-    def _load(self):
-        if self._values is None:
-            self._configs.update(super()._load())
-
-        return self._configs
 
 
 class RecursiveSearch(AbstractConfigurationLoader):
@@ -298,7 +255,7 @@ class RecursiveSearch(AbstractConfigurationLoader):
         for config_file in self.config_files:
             try:
                 return config_file[item]
-            except KeyError:  # noqa: PERF203 - the discovery chain is driven by the lookup failures
+            except KeyError:
                 continue
         raise KeyError(f'{item!r}')
 
@@ -309,17 +266,13 @@ class AwsParameterStore(Loader):
         path='/',
         aws_access_key_id=None,
         aws_secret_access_key=None,
-        region_name=NOT_SET,
+        region_name=None,
         endpoint_url=None,
     ):
         if not boto3:
             raise RuntimeError(
                 'AwsParameterStore requires [aws] feature. Please install it: "pip install prettyconf[aws]"'
             )
-
-        if isinstance(region_name, NotSet):
-            warnings.warn(DEFAULT_REGION_WARNING, DeprecationWarning, stacklevel=2)
-            region_name = DEFAULT_REGION
 
         super().__init__(ParameterStoreSource(path, self._get_client), KeyValueFormat())
         self.path = path

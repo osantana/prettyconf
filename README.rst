@@ -26,7 +26,7 @@ The ``AwsParameterStore`` loader depends on ``boto3``. Install the optional
 
     pip install prettyconf[aws]
 
-``prettyconf`` requires Python 3.10 or newer.
+``prettyconf`` requires Python 3.11 or newer.
 
 
 Documentation
@@ -64,12 +64,18 @@ interpreter, each one in its own virtualenv:
 
 .. code-block:: sh
 
-    make test PYTHON=3.10
+    make test PYTHON=3.11
 
 Pull requests should keep ``make lint``, ``make typecheck`` and ``make test``
 passing, and should describe the change well enough that a reviewer does not
 need to open the linked issue. Releases are published to PyPI by GitHub
 Actions when a GitHub release is created, which is what ``make release`` does.
+
+4.0 is the last release that breaks compatibility, so a pull request cannot
+remove or rename what the documentation describes, or change a default. Add
+the new name next to the old one and make the old one emit a
+``DeprecationWarning``. The Compatibility page of the documentation has the
+rules.
 
 Every change a user can notice goes in ``CHANGES.txt``, under the version it
 will be released in. ``make release`` copies that section into the notes of the
