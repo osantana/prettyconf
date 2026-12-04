@@ -11,6 +11,11 @@
     did not name the setting, or returned the keys of a ``dict`` glued into one
     element. They now raise ``InvalidConfigurationError``, as the other casts
     do.
+  - Fix ``Boolean(values)`` ignoring values that were not a ``dict``. A
+    mapping of another type or a list of pairs was dropped without a word, and
+    the cast kept only the default values. It now takes anything a ``dict`` is
+    built from, and Python raises ``TypeError`` or ``ValueError`` for what is
+    not.
 
 3.3.0
 =====
