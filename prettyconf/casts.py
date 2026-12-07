@@ -8,9 +8,8 @@ import json
 import pathlib
 import re
 import urllib.parse
-import warnings
 from collections.abc import Callable, Mapping
-from typing import Any, ClassVar, Generic, TypeVar, overload
+from typing import Any, ClassVar, TypeVar, overload
 
 from .exceptions import InvalidConfigurationError
 
@@ -19,37 +18,19 @@ U = TypeVar('U')
 ContentT = TypeVar('ContentT', bytes, str)
 MemberT = TypeVar('MemberT', bound=enum.Enum)
 
-# TODO: remove in the next major release, together with warn_unless_cast, when
-# a cast that is not an AbstractCast instance stops being accepted.
-NATIVE_TYPE_REPLACEMENTS = (
-    (bool, 'config.boolean'),
-    (int, 'config.int'),
-    (float, 'config.float'),
-    (list, 'config.list'),
-    (tuple, 'config.tuple'),
-    (dict, 'config.json'),
-)
 
-
-class AbstractCast(Generic[T]):
+class AbstractCast[T]:
     def __call__(self, value) -> T:
         raise NotImplementedError  # pragma: no cover
 
 
-def warn_unless_cast(cast, stacklevel=3):
+def require_cast(cast):
     if isinstance(cast, AbstractCast):
         return
 
-    replacement = 'a subclass of prettyconf.casts.AbstractCast'
-    for native_type, shortcut in NATIVE_TYPE_REPLACEMENTS:
-        if cast is native_type:
-            replacement = shortcut
-
-    warnings.warn(
-        f'Passing {cast!r} as a cast is deprecated and will stop working in a future release. '
-        f'Use {replacement} instead.',
-        DeprecationWarning,
-        stacklevel=stacklevel,
+    raise TypeError(
+        f'{cast!r} is not a cast. Use one of the config.* casts or an instance of a prettyconf.casts.AbstractCast '
+        'subclass.'
     )
 
 
@@ -270,7 +251,7 @@ class ListOf(DelimitedSequence[list[U]]):
 
 class List(DelimitedSequence[list[str]]):
     def __getitem__(self, cast: AbstractCast[U]) -> ListOf[U]:
-        warn_unless_cast(cast)
+        require_cast(cast)
         return ListOf(cast, self.delimiter, self.quotes)
 
     def __call__(self, value) -> list[str]:
@@ -288,7 +269,7 @@ class TupleOf(DelimitedSequence[tuple[U, ...]]):
 
 class Tuple(DelimitedSequence[tuple[str, ...]]):
     def __getitem__(self, cast: AbstractCast[U]) -> TupleOf[U]:
-        warn_unless_cast(cast)
+        require_cast(cast)
         return TupleOf(cast, self.delimiter, self.quotes)
 
     def __call__(self, value) -> tuple[str, ...]:
@@ -317,6 +298,18 @@ class Option(AbstractCast[T]):
 
 
 class JSON(AbstractCast[Any]):
+    @overload
+    def __getitem__(self, kind: type[dict]) -> 'JSONOf[dict[str, Any]]': ...
+
+    @overload
+    def __getitem__(self, kind: type[list]) -> 'JSONOf[list[Any]]': ...
+
+    def __getitem__(self, kind):
+        if kind is dict or kind is list:
+            return JSONOf(kind)
+
+        raise TypeError(f'{kind!r} is not dict or list, the kinds of JSON document config.json can check.')
+
     def __call__(self, value) -> Any:
         try:
             return json.loads(value)
@@ -324,6 +317,22 @@ class JSON(AbstractCast[Any]):
             raise InvalidConfigurationError('Value is not valid JSON') from ex
         except TypeError:
             return value
+
+
+class JSONOf(AbstractCast[T]):
+    def __init__(self, kind: type):
+        self.kind = kind
+        self.document = JSON()
+
+    def __repr__(self):
+        return f'JSONOf(kind={self.kind.__name__})'
+
+    def __call__(self, value) -> T:
+        document = self.document(value)
+        if not isinstance(document, self.kind):
+            raise InvalidConfigurationError(f'JSON document is not a {self.kind.__name__}')
+
+        return document
 
 
 class Base64(AbstractCast[ContentT]):
@@ -340,7 +349,7 @@ class Base64(AbstractCast[ContentT]):
         return f'Base64(encoding={self.encoding!r})'
 
     def __getitem__(self, cast: AbstractCast[U]) -> 'Base64Of[U]':
-        warn_unless_cast(cast)
+        require_cast(cast)
         return Base64Of(cast, self.encoding or 'utf-8')
 
     @staticmethod

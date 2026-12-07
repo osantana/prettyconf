@@ -14,6 +14,7 @@ Contents:
    advanced.rst
    loaders.rst
    exceptions.rst
+   compatibility.rst
    faq.rst
    changelog.rst
 

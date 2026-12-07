@@ -183,6 +183,67 @@ def test_fail_invalid_json_config():
         json('invalid')
 
 
+@pytest.mark.parametrize(
+    ('kind', 'value', 'result'),
+    [
+        (dict, '{"key": "value"}', {'key': 'value'}),
+        (list, '["obj1", "obj2"]', ['obj1', 'obj2']),
+        (dict, {'key': 'value'}, {'key': 'value'}),
+        (list, ['obj1', 'obj2'], ['obj1', 'obj2']),
+    ],
+)
+def test_json_cast_checks_what_the_document_holds(kind, value, result):
+    assert JSON()[kind](value) == result
+    assert config.json[kind](value) == result
+
+
+@pytest.mark.parametrize(
+    ('kind', 'value'),
+    [
+        (dict, '["super-secret"]'),
+        (dict, '"super-secret"'),
+        (dict, 'null'),
+        (list, '{"key": "super-secret"}'),
+        (list, '42'),
+        (dict, 'super-secret'),
+    ],
+)
+def test_fail_json_document_of_another_kind_without_leaking_it(kind, value):
+    with pytest.raises(InvalidConfigurationError) as error:
+        config.json[kind](value)
+
+    assert 'super-secret' not in str(error.value)
+
+
+def test_json_cast_error_names_the_expected_kind():
+    with pytest.raises(InvalidConfigurationError, match='JSON document is not a dict'):
+        config.json[dict]('[]')
+
+
+@pytest.mark.parametrize('kind', [str, int, dict[str, int], list[int], JSON(), 'dict'])
+def test_fail_json_kind_that_is_not_dict_or_list(kind):
+    with pytest.raises(TypeError, match='dict or list'):
+        config.json[kind]
+
+
+def test_json_cast_shortcut_is_not_changed_by_a_kind():
+    assert config.json[dict]('{}') == {}
+    assert config.json('[]') == []
+
+
+def test_json_kind_cast_repr():
+    assert repr(config.json[dict]) == 'JSONOf(kind=dict)'
+
+
+def test_base64_cast_hands_its_content_to_a_json_cast_with_a_kind():
+    encoded = base64.b64encode(b'{"type": "service_account"}').decode()
+
+    assert config.base64[config.json[dict]](encoded) == {'type': 'service_account'}
+
+    with pytest.raises(InvalidConfigurationError):
+        config.base64[config.json[list]](encoded)
+
+
 def test_base64_cast_returns_bytes():
     encoded = base64.b64encode(PRIVATE_KEY.encode()).decode()
 
@@ -269,11 +330,9 @@ def test_fail_invalid_content_in_a_base64_cast_without_leaking_it():
     assert encoded not in str(error.value)
 
 
-def test_base64_cast_warns_about_a_content_cast_that_is_not_a_cast():
-    with pytest.warns(DeprecationWarning, match=r'config\.int') as caught:
+def test_fail_base64_content_cast_that_is_not_a_cast():
+    with pytest.raises(TypeError, match='AbstractCast'):
         Base64()[int]
-
-    assert caught[0].filename == __file__
 
 
 def test_base64_content_cast_repr():
@@ -438,11 +497,12 @@ def test_fail_default_that_is_none_through_the_list_cast_names_the_setting():
         config('MISSING_HOSTS', default=None, cast=config.list)
 
 
-def test_sequence_cast_warns_about_an_element_cast_that_is_not_a_cast():
-    with pytest.warns(DeprecationWarning, match=r'config\.int') as caught:
+def test_fail_sequence_element_cast_that_is_not_a_cast():
+    with pytest.raises(TypeError, match='AbstractCast'):
         List()[int]
 
-    assert caught[0].filename == __file__
+    with pytest.raises(TypeError, match='AbstractCast'):
+        Tuple()[int]
 
 
 def test_every_cast_shortcut_is_a_cast():

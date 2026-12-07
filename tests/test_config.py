@@ -56,33 +56,27 @@ def test_cast_can_be_given_as_the_second_argument():
     assert config('INTEGER', config.int) == 42
 
 
-def test_plain_callable_as_cast_still_works_but_is_deprecated():
+def double(value):
+    return value * 2
+
+
+@pytest.mark.parametrize('cast', [int, bool, list, dict, double, AbstractCast, 'not callable', None])
+def test_fail_cast_that_is_not_a_cast_instance(cast):
     os.environ['INTEGER'] = '42'
     config = Configuration()
 
-    with pytest.warns(DeprecationWarning, match=r'config\.int'):
-        assert config('INTEGER', cast=int) == 42
+    with pytest.raises(TypeError, match='AbstractCast'):
+        config('INTEGER', cast=cast)
 
 
-def test_deprecation_points_plain_functions_to_the_base_class():
-    os.environ['INTEGER'] = '42'
+def test_fail_cast_that_is_not_a_cast_instance_even_with_a_default():
     config = Configuration()
 
-    with pytest.warns(DeprecationWarning, match='AbstractCast'):
-        assert config('INTEGER', cast=lambda value: value * 2) == '4242'
+    with pytest.raises(TypeError, match='AbstractCast'):
+        config('UNKNOWN', default=1, cast=int)
 
 
-def test_deprecation_is_reported_at_the_line_that_passed_the_cast():
-    os.environ['INTEGER'] = '42'
-    config = Configuration()
-
-    with pytest.warns(DeprecationWarning, match='deprecated') as caught:
-        config('INTEGER', cast=int)
-
-    assert caught[0].filename == __file__
-
-
-def test_custom_cast_subclass_is_not_deprecated(recwarn):
+def test_custom_cast_subclass():
     class Doubled(AbstractCast):
         def __call__(self, value):
             return value * 2
@@ -92,7 +86,6 @@ def test_custom_cast_subclass_is_not_deprecated(recwarn):
 
     assert config('INTEGER', cast=Doubled()) == '4242'
     assert config('INTEGER') == '42'
-    assert not recwarn.list
 
 
 def test_cast_error_from_a_number_names_the_configuration_without_leaking(monkeypatch):
@@ -104,13 +97,6 @@ def test_cast_error_from_a_number_names_the_configuration_without_leaking(monkey
 
     assert 'PORT' in str(error.value)
     assert 'super-secret' not in str(error.value)
-
-
-def test_fail_invalid_cast_type():
-    os.environ['INTEGER'] = '42'
-    config = Configuration()
-    with pytest.raises(TypeError):
-        config('INTEGER', cast='not callable')
 
 
 def test_fail_unknown_config_without_default_value():

@@ -43,6 +43,21 @@ list of integers, and ``config.base64[config.json]`` is a JSON document encoded
 as base64. Without the brackets, ``config.list`` and ``config.tuple`` return
 strings and ``config.base64`` returns ``bytes``.
 
+``config.json`` takes ``dict`` or ``list`` between brackets, to say what the
+document has to hold. ``config.json[dict]`` raises
+``InvalidConfigurationError`` for a document that is a list, a string or
+``null``, and a type checker sees a ``dict[str, Any]`` instead of ``Any``. Only
+the outside of the document is checked, so its keys and elements are still
+yours to check.
+
+.. code-block:: python
+
+    LIMITS = config("LIMITS", cast=config.json[dict])   # dict[str, Any]
+    HOSTS = config("HOSTS", cast=config.json[list])     # list[Any]
+
+.. versionadded:: 4.0.0
+    The ``dict`` and ``list`` between brackets of ``config.json``.
+
 There is also ``config.option``, which returns a value picked from the options
 you give:
 
@@ -289,13 +304,15 @@ With ``AbstractCast[float]``, type checkers and IDEs know that ``DISCOUNT`` is a
 raise ``InvalidConfigurationError`` with the reason and leave the value out of
 the message. ``prettyconf`` adds the name of the variable.
 
-.. deprecated:: 3.1.0
-    A cast that is not an ``AbstractCast`` instance, such as ``cast=int``,
-    ``cast=bool`` or a plain function, still works but emits a
-    ``DeprecationWarning``. It will stop working in the next major release.
-    The native types give wrong results as casts: ``bool("false")`` is ``True``
-    and ``list("a,b")`` is ``["a", ",", "b"]``. Use ``config.int``,
-    ``config.boolean`` or ``config.list`` instead, or write a subclass.
+.. versionchanged:: 4.0.0
+    A cast has to be an ``AbstractCast`` instance. ``cast=int``, ``cast=bool``
+    or a plain function raise ``TypeError``, after emitting a
+    ``DeprecationWarning`` since 3.1.0. The native types give wrong results as
+    casts: ``bool("false")`` is ``True`` and ``list("a,b")`` is
+    ``["a", ",", "b"]``. Use ``config.int``, ``config.boolean`` or
+    ``config.list`` instead, or write a subclass. The same goes for the cast
+    between brackets in ``config.list[...]``, ``config.tuple[...]`` and
+    ``config.base64[...]``.
 
 
 Useful third-parties casts

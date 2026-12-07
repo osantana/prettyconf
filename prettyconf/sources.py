@@ -1,11 +1,9 @@
 import os
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Generic, TypeVar
+from typing import Any
 
 from .exceptions import InvalidConfigurationFileError, SourceNotFoundError
-
-ContentT = TypeVar('ContentT')
 
 
 class NotSet(str):
@@ -37,7 +35,7 @@ def get_args(parser):
     return {key: val for key, val in args if not isinstance(val, NotSet)}
 
 
-class AbstractSource(Generic[ContentT]):
+class AbstractSource[ContentT]:
     def __str__(self):
         return type(self).__name__
 
@@ -67,6 +65,55 @@ class FileSource(AbstractSource[str]):
             raise SourceNotFoundError(f'File {self.path} not found') from ex
         except UnicodeDecodeError as ex:
             raise InvalidConfigurationFileError(f'Invalid configuration file {self.path}') from ex
+
+
+class DirectoryValues(Mapping[str, str]):
+    def __init__(self, path):
+        self.path = path
+
+    def _file(self, name):
+        file = self.path / name
+        if name.startswith('.') or file.name != name or not file.is_file():
+            raise KeyError(name)
+
+        return file
+
+    def __contains__(self, name):
+        try:
+            self._file(name)
+        except KeyError:
+            return False
+
+        return True
+
+    def __getitem__(self, name) -> str:
+        file = self._file(name)
+        try:
+            return file.read_text().rstrip('\r\n')
+        except UnicodeDecodeError as ex:
+            raise InvalidConfigurationFileError(f'Invalid configuration file {file}') from ex
+
+    def __iter__(self):
+        for entry in sorted(self.path.iterdir()):
+            if not entry.name.startswith('.') and entry.is_file():
+                yield entry.name
+
+    def __len__(self):
+        return len(list(iter(self)))
+
+
+class DirectorySource(AbstractSource[Mapping[str, Any]]):
+    def __init__(self, path):
+        self.path = Path(path)
+
+    def __str__(self):
+        return str(self.path)
+
+    def read(self) -> Mapping[str, Any]:
+        if not self.path.is_dir():
+            raise SourceNotFoundError(f'Directory {self.path} not found')
+
+        return DirectoryValues(self.path)
 
 
 class CommandLineSource(AbstractSource[Mapping[str, Any]]):

@@ -1,3 +1,62 @@
+4.0.0
+=====
+
+  Upgrading:
+
+  - Install the last 3.x release first, with ``pip install "prettyconf<4"``,
+    and run your settings and your tests with
+    ``python -W error::DeprecationWarning``. What this release removes or
+    changes emits a ``DeprecationWarning`` there, apart from the end of
+    support for Python 3.10, 3.11 and 3.12. Fix what is reported, then
+    install 4.0 on Python 3.13 or newer.
+
+  Backward incompatible changes:
+
+  - Drop support for Python 3.10, 3.11 and 3.12. The minimum supported
+    version is now 3.13. On an older Python, ``pip`` and ``uv`` keep
+    installing the last 3.x release.
+  - A cast has to be an ``AbstractCast`` instance. ``cast=int``, ``cast=bool``,
+    a plain function or a lambda raise ``TypeError``, after emitting a
+    ``DeprecationWarning`` since 3.1.0. Use the ``config.*`` casts, or inherit
+    from ``AbstractCast`` to write your own. The same goes for the cast between
+    brackets in ``config.list[...]``, ``config.tuple[...]`` and
+    ``config.base64[...]``. Type checkers now report these calls too.
+  - Remove the exception names deprecated in 3.0.0:
+    ``ConfigurationException``, ``InvalidConfiguration``, ``InvalidPath``,
+    ``UnknownConfiguration``, ``InvalidConfigurationFile`` and
+    ``MissingSettingsSection``. Use the names with the ``Error`` suffix.
+  - Remove ``IniFile.parser``, ``EnvFile.configs`` and ``CommandLine.configs``,
+    deprecated in 3.2.0. Use ``content_format.parser`` to reach the
+    ``ConfigParser`` of an ``IniFile``. Read the values of a loader through the
+    loader, and write a source to give a loader values of your own.
+  - ``AwsParameterStore`` without ``region_name`` leaves the region to
+    ``boto3``, which reads ``AWS_DEFAULT_REGION`` and the AWS configuration
+    files. It used ``us-east-1`` whatever they said, and emitted a
+    ``DeprecationWarning`` since 3.3.0. Pass ``region_name='us-east-1'`` to
+    keep reading from that region.
+
+  Other changes:
+
+  - 4.0 is the last release that breaks compatibility. The new Compatibility
+    page of the docs says what that covers: what is public, that a deprecated
+    name is no longer removed, and that from now on support for a Python
+    version ends in a minor release after its end of life.
+  - Add ``DirectorySource``, which reads a directory with one file per
+    setting, the way Docker and Kubernetes mount secrets:
+    ``Loader(DirectorySource("/run/secrets"), KeyValueFormat())``. Each file is
+    read when its setting is asked for, so a rotated secret is seen on the
+    next lookup.
+  - Add ``TomlFormat``, which reads a TOML document or one table of it:
+    ``Loader(FileSource("pyproject.toml"), TomlFormat("tool.myapp"))``.
+  - ``Loader`` takes a ``ttl``, as a keyword argument. After that time the next
+    lookup reads the source again, for sources whose values change while the
+    application runs.
+  - ``config.json`` takes ``dict`` or ``list`` between brackets.
+    ``config.json[dict]`` raises ``InvalidConfigurationError`` when the document
+    is anything but a JSON object, and type checkers see ``dict[str, Any]``
+    where ``config.json`` alone gives ``Any``. Only the outside of the document
+    is checked.
+
 3.3.1
 =====
 

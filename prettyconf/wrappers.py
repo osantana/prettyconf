@@ -1,9 +1,4 @@
-from typing import Generic, TypeVar
-
-T = TypeVar('T')
-
-
-class SecretValue(Generic[T]):
+class SecretValue[T]:
     __slots__ = ('_value',)
 
     def __init__(self, value: T):

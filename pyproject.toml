@@ -1,6 +1,6 @@
 [project]
 name = "prettyconf"
-version = "3.3.1"
+version = "4.0.0"
 description = "Separation of settings from code."
 readme = "README.rst"
 license = "MIT"
@@ -16,9 +16,6 @@ classifiers = [
     "Natural Language :: English",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Programming Language :: Python :: 3.15",
@@ -27,7 +24,7 @@ classifiers = [
     "Programming Language :: Python",
     "Topic :: Software Development :: Libraries",
 ]
-requires-python = ">=3.10"
+requires-python = ">=3.13"
 
 [project.optional-dependencies]
 aws = ["boto3>=1.28.0,<2.0.0"]
@@ -38,7 +35,6 @@ dev = [
     "pytest-cov",
     "ruff",
     "ty",
-    "typing-extensions", # assert_type on Python 3.10; only used by tests/typing_examples.py
     "boto3-stubs[ssm]",
 ]
 
@@ -57,7 +53,7 @@ packages = ["prettyconf"]
 include = ["prettyconf", "tests", "docs", "CHANGES.txt", "README.rst"]
 
 [tool.ruff]
-target-version = "py310"
+target-version = "py313"
 line-length = 120
 extend-exclude = ["docs"] # sphinx boilerplate, not ours to lint
 

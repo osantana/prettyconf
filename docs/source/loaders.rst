@@ -77,10 +77,10 @@ The file syntax follows the same rules a shell would apply:
     started a comment, and a backslash was kept in the value. Values such as
     ``PASSWORD=abc#123`` were truncated at the ``#``.
 
-.. deprecated:: 3.2.0
-    The ``configs`` attribute, the dict with what the loader read. It will be
-    removed in 4.0. Read the values through the loader, and to give a loader
-    values of your own write a source, see :ref:`writing-loaders`.
+.. versionchanged:: 4.0.0
+    The ``configs`` attribute, the dict with what the loader read, was removed
+    after being deprecated in 3.2.0. Read the values through the loader, and to
+    give a loader values of your own write a source, see :ref:`writing-loaders`.
 
 .. note::
     You might want to use dump-env_, a utility to create ``.env`` files.
@@ -106,10 +106,10 @@ looking for the setting somewhere else would hide the mistake.
     These files used to be skipped in silence, and the lookup went on to the
     next loader or to the ``default``.
 
-.. deprecated:: 3.2.0
-    The ``parser`` attribute, the ``ConfigParser`` that reads the file. It
-    will be removed in 4.0. The parser belongs to the format of the loader,
-    so use ``content_format.parser`` instead.
+.. versionchanged:: 4.0.0
+    The ``parser`` attribute, the ``ConfigParser`` that reads the file, was
+    removed after being deprecated in 3.2.0. The parser belongs to the format
+    of the loader, so use ``content_format.parser`` instead.
 
 
 CommandLine
@@ -146,9 +146,9 @@ The :py:func:`get_args<prettyconf.loaders.get_args>` function converts the
 argparse parser's values to a dict that ignores
 :py:const:`NOT_SET<prettyconf.loaders.NOT_SET>` values.
 
-.. deprecated:: 3.2.0
-    The ``configs`` attribute, the dict with the parsed arguments. It will be
-    removed in 4.0. Read the values through the loader.
+.. versionchanged:: 4.0.0
+    The ``configs`` attribute, the dict with the parsed arguments, was removed
+    after being deprecated in 3.2.0. Read the values through the loader.
 
 
 .. _argparse: https://docs.python.org/3/library/argparse.html
@@ -256,9 +256,10 @@ part of AWS Systems Manager. If the parameter store cannot be reached, because
 of connectivity, unavailability or access permissions, the error ``boto3``
 raised reaches your code.
 The loader respects parameter hierarchies, performing non-recursive discoveries.
-The loader accepts AWS access secrets when instantiated, otherwise, it
-will use system-wide defaults (if available). The region is ``us-east-1``
-unless you give another one in ``region_name``.
+The loader accepts AWS access secrets and region when instantiated, otherwise, it
+will use system-wide defaults (if available). Without ``region_name`` the
+region is the one ``boto3`` finds in ``AWS_DEFAULT_REGION`` or in the AWS
+configuration files, and ``boto3`` raises ``NoRegionError`` when there is none.
 The AWS parameter store supports three parameter types: ``String``, ``StringList`` 
 and ``SecureString``. All types are read as strings, however, decryption of 
 ``SecureStrings`` is not handled by the loader.
@@ -269,15 +270,8 @@ and ``SecureString``. All types are read as strings, however, decryption of
     from prettyconf.loaders import AwsParameterStore
 
 
-    config.loaders = [AwsParameterStore(path='/api', region_name='us-east-1')]
+    config.loaders = [AwsParameterStore(path='/api')]
     config('debug')  # will look for a parameter named "/api/debug" in the store
-
-.. deprecated:: 3.3.0
-    Leaving ``region_name`` out emits a ``DeprecationWarning``. The loader uses
-    ``us-east-1`` then, whatever ``AWS_DEFAULT_REGION`` and the AWS
-    configuration files say. In 4.0 the region is left to ``boto3``, which
-    reads both. Pass ``region_name`` to keep a fixed region, or
-    ``region_name=None`` to leave it to ``boto3`` already.
 
 .. versionchanged:: 3.1.0
     The loader used to be skipped when the parameter store could not be
@@ -285,3 +279,9 @@ and ``SecureString``. All types are read as strings, however, decryption of
     ``default`` of every setting and nothing reported it. If you run the same
     code where there is no access to AWS, on your machine for example, leave
     the loader out of ``config.loaders`` there.
+
+.. versionchanged:: 4.0.0
+    Without ``region_name`` the loader used ``us-east-1``, whatever
+    ``AWS_DEFAULT_REGION`` and the AWS configuration files said. Leaving it out
+    emitted a ``DeprecationWarning`` since 3.3.0. Pass
+    ``region_name='us-east-1'`` to keep reading from that region.
