@@ -9,7 +9,7 @@ import pathlib
 import re
 import urllib.parse
 from collections.abc import Callable, Mapping
-from typing import Any, ClassVar, Generic, TypeVar, overload
+from typing import Any, ClassVar, TypeVar, overload
 
 from .exceptions import InvalidConfigurationError
 
@@ -19,7 +19,7 @@ ContentT = TypeVar('ContentT', bytes, str)
 MemberT = TypeVar('MemberT', bound=enum.Enum)
 
 
-class AbstractCast(Generic[T]):
+class AbstractCast[T]:
     def __call__(self, value) -> T:
         raise NotImplementedError  # pragma: no cover
 

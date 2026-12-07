@@ -1,11 +1,9 @@
 import os
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Generic, TypeVar
+from typing import Any
 
 from .exceptions import InvalidConfigurationFileError, SourceNotFoundError
-
-ContentT = TypeVar('ContentT')
 
 
 class NotSet(str):
@@ -37,7 +35,7 @@ def get_args(parser):
     return {key: val for key, val in args if not isinstance(val, NotSet)}
 
 
-class AbstractSource(Generic[ContentT]):
+class AbstractSource[ContentT]:
     def __str__(self):
         return type(self).__name__
 

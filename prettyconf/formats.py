@@ -4,15 +4,13 @@ import tomllib
 from collections.abc import Mapping
 from configparser import ConfigParser
 from configparser import Error as ConfigParserError
-from typing import Any, Generic, TypeVar
+from typing import Any
 
 from .exceptions import InvalidConfigurationFileError, MissingSettingsSectionError
 from .parsers import EnvFileParser
 
-ContentT = TypeVar('ContentT')
 
-
-class AbstractFormat(Generic[ContentT]):
+class AbstractFormat[ContentT]:
     def parse(self, content: ContentT) -> Mapping[str, Any]:
         raise NotImplementedError  # pragma: no cover
 
