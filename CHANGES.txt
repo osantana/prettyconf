@@ -54,11 +54,25 @@
     is anything but a JSON object, and type checkers see ``dict[str, Any]``
     where ``config.json`` alone gives ``Any``. Only the outside of the document
     is checked.
+
+3.3.1
+=====
+
   - Fix ``config.list`` and ``config.tuple`` receiving a value that already is
-    a list or a tuple, as a ``default`` or from a JSON or TOML source. The
+    a list or a tuple, as a ``default`` or from a ``JsonFormat`` source. The
     elements were glued into one, so ``default=["a", "b"]`` came back as
     ``["ab"]``, and a list of numbers raised ``TypeError``. Each element now
     goes through the element cast.
+  - Fix ``config.list`` and ``config.tuple`` given a value that is neither text
+    nor a sequence, such as ``default=None``. They raised a ``TypeError`` that
+    did not name the setting, or returned the keys of a ``dict`` glued into one
+    element. They now raise ``InvalidConfigurationError``, as the other casts
+    do.
+  - Fix ``Boolean(values)`` ignoring values that were not a ``dict``. A
+    mapping of another type or a list of pairs was dropped without a word, and
+    the cast kept only the default values. It now takes anything a ``dict`` is
+    built from, and Python raises ``TypeError`` or ``ValueError`` for what is
+    not.
 
 3.3.0
 =====
