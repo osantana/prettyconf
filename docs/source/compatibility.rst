@@ -51,12 +51,13 @@ Upgrading to 4.0
 ~~~~~~~~~~~~~~~~
 
 What 4.0 removes or changes was announced by a ``DeprecationWarning`` in 3.x,
-apart from the end of support for Python 3.10. So the upgrade has two steps:
+apart from the end of support for Python 3.10, 3.11 and 3.12. So the upgrade
+has two steps:
 
 #. Install the last 3.x release, with ``pip install "prettyconf<4"``. Run your
    settings and your tests with the warnings turned into errors, as shown
    above, and fix what is reported.
-#. Install 4.0.
+#. Install 4.0, on Python 3.13 or newer.
 
 The :doc:`changelog` lists each change of 4.0 with what to use in its place.
 
@@ -75,8 +76,8 @@ the application started with the ``default`` of every setting. It now raises
 Python versions
 ~~~~~~~~~~~~~~~
 
-``prettyconf`` supports the Python versions that have not reached their end of
-life. Support for a version ends in a minor release, after that date.
+4.0 supports Python 3.13 and newer. From here on, support for a Python version
+ends in a minor release, after that version reaches its end of life.
 
 That does not break an installation. ``pip`` and ``uv`` read the Python
 versions each release supports, and keep installing the last release that

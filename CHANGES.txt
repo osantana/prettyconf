@@ -7,12 +7,14 @@
     and run your settings and your tests with
     ``python -W error::DeprecationWarning``. What this release removes or
     changes emits a ``DeprecationWarning`` there, apart from the end of
-    support for Python 3.10. Fix what is reported, then install 4.0.
+    support for Python 3.10, 3.11 and 3.12. Fix what is reported, then
+    install 4.0 on Python 3.13 or newer.
 
   Backward incompatible changes:
 
-  - Drop support for Python 3.10, which reached its end of life in October
-    2026. The minimum supported version is now 3.11.
+  - Drop support for Python 3.10, 3.11 and 3.12. The minimum supported
+    version is now 3.13. On an older Python, ``pip`` and ``uv`` keep
+    installing the last 3.x release.
   - A cast has to be an ``AbstractCast`` instance. ``cast=int``, ``cast=bool``,
     a plain function or a lambda raise ``TypeError``, after emitting a
     ``DeprecationWarning`` since 3.1.0. Use the ``config.*`` casts, or inherit
@@ -37,8 +39,8 @@
 
   - 4.0 is the last release that breaks compatibility. The new Compatibility
     page of the docs says what that covers: what is public, that a deprecated
-    name is no longer removed, and that support for a Python version ends in
-    a minor release after its end of life.
+    name is no longer removed, and that from now on support for a Python
+    version ends in a minor release after its end of life.
   - Add ``DirectorySource``, which reads a directory with one file per
     setting, the way Docker and Kubernetes mount secrets:
     ``Loader(DirectorySource("/run/secrets"), KeyValueFormat())``. Each file is

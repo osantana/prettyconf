@@ -26,7 +26,7 @@ The ``AwsParameterStore`` loader depends on ``boto3``. Install the optional
 
     pip install prettyconf[aws]
 
-``prettyconf`` requires Python 3.11 or newer.
+``prettyconf`` requires Python 3.13 or newer.
 
 
 Documentation
@@ -64,7 +64,7 @@ interpreter, each one in its own virtualenv:
 
 .. code-block:: sh
 
-    make test PYTHON=3.11
+    make test PYTHON=3.13
 
 Pull requests should keep ``make lint``, ``make typecheck`` and ``make test``
 passing, and should describe the change well enough that a reviewer does not
