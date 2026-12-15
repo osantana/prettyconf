@@ -8,9 +8,12 @@ release = get_version('prettyconf')
 version = '.'.join(release.split('.')[:2])
 
 extensions = [
+    'myst_parser',
     'sphinx.ext.autodoc',
     'sphinx_rtd_theme',
 ]
+
+suppress_warnings = ['myst.header']
 
 autoclass_content = 'both'
 

@@ -73,6 +73,6 @@ remove or rename what the documentation describes, or change a default. Add the
 new name next to the old one and make the old one emit a `DeprecationWarning`.
 The Compatibility page of the documentation has the rules.
 
-Every change a user can notice goes in `CHANGES.txt`, under the version it will
+Every change a user can notice goes in `CHANGES.md`, under the version it will
 be released in. `make release` copies that section into the notes of the GitHub
 release, and `make release-notes` shows what it will copy.

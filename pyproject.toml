@@ -4,7 +4,7 @@ version = "4.0.0"
 description = "Separation of settings from code."
 readme = "README.md"
 license = "MIT"
-license-files = ["LICENSE.txt", "AUTHORS.md"]
+license-files = ["LICENSE.md", "AUTHORS.md"]
 authors = [{ name = "Osvaldo Santana Neto", email = "prettyconf@osantana.me" }]
 keywords = ["12factor", "configuration", "dotenv", "env", "environment", "settings"]
 classifiers = [
@@ -50,7 +50,7 @@ build-backend = "hatchling.build"
 packages = ["prettyconf"]
 
 [tool.hatch.build.targets.sdist]
-include = ["prettyconf", "tests", "docs", "CHANGES.txt", "README.md"]
+include = ["prettyconf", "tests", "docs", "CHANGES.md", "README.md"]
 
 [tool.ruff]
 target-version = "py313"

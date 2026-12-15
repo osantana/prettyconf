@@ -106,17 +106,17 @@ build: $(SETUP) ## build the sdist and the wheel into dist/
 	$(UV) build
 
 .PHONY: release-notes
-release-notes: ## print the changes of the current version, as CHANGES.txt lists them
+release-notes: ## print the changes of the current version, as CHANGES.md lists them
 	@awk -v version="$(VERSION)" ' \
-		$$0 == version { found = 1; getline; next } \
-		found && /^[0-9]+(\.[0-9]+)+$$/ { exit } \
-		found { sub(/^  /, ""); print }' CHANGES.txt
+		$$0 == "## " version { found = 1; next } \
+		found && /^## / { exit } \
+		found { print }' CHANGES.md
 
 .PHONY: release
 release: lint test build ## tag the current version and publish the GitHub release (CI uploads to PyPI)
 	@mkdir -p .make
 	@$(MAKE) --no-print-directory release-notes > $(RELEASE_NOTES)
-	@grep -q '[^[:space:]]' $(RELEASE_NOTES) || { echo "CHANGES.txt has no section for $(VERSION)"; exit 1; }
+	@grep -q '[^[:space:]]' $(RELEASE_NOTES) || { echo "CHANGES.md has no section for $(VERSION)"; exit 1; }
 	git tag -a "$(VERSION)" -m "Release $(VERSION)"
 	git push origin "$(VERSION)"
 	gh release create "$(VERSION)" --title "$(VERSION)" --notes-file $(RELEASE_NOTES) --generate-notes
