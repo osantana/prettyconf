@@ -8,4 +8,6 @@ that breaks compatibility. See :ref:`compatibility` for what that covers.
 
 .. _`Semantic Versioning`: https://semver.org/spec/v2.0.0.html
 
-.. include:: ../../CHANGES.txt
+.. include:: ../../CHANGES.md
+   :parser: myst_parser.sphinx_
+   :start-after: # Changelog
