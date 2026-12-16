@@ -93,6 +93,83 @@ because it keeps the loaders that ``config`` had at that moment.
 .. versionadded:: 3.1.0
 
 
+.. _collect-errors:
+
+Reporting every error at once
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``config()`` raises an exception at the first setting that is missing or invalid.
+When you are setting up a project or deploying it to a new environment, that means
+fixing one variable, running it again and finding out about the next one. Use
+``collect_errors()`` to get all of them in a single run:
+
+.. code-block:: python
+
+    from prettyconf import collect_errors, config
+
+    with collect_errors():
+        DATABASE_URL = config("DATABASE_URL")
+        SECRET_KEY = config("SECRET_KEY", wrapper=config.secret)
+        WORKERS = config("WORKERS", cast=config.int)
+
+If there are errors, ``prettyconf`` raises a ``ConfigurationGroupError`` at the end
+of the block, with this message:
+
+.. code-block:: text
+
+    Missing or invalid settings:
+    - Configuration 'DATABASE_URL' not found
+    - Configuration 'SECRET_KEY' not found
+    - Configuration 'WORKERS' is invalid: Value is not a valid integer
+
+It works with every ``Configuration`` you use inside the block, including
+namespaces, and with the modules imported there. In a Django project you can keep
+the settings file as it is, rename it to ``base.py`` and import it from the
+``__init__.py`` of a ``settings`` package:
+
+.. code-block:: python
+
+    # project/settings/__init__.py
+    from prettyconf import collect_errors
+
+    with collect_errors():
+        from .base import *
+
+Remember that ``base.py`` is now one directory deeper, so update ``BASE_DIR`` if it
+is calculated from ``__file__``.
+
+Inside the block, ``config()`` returns ``None`` for a setting with an error and the
+code after it continues to run. If that code can't handle a ``None``, its exception
+ends the block. You will get the errors found so far, with a note saying that there
+may be others, and the original exception as the cause. To avoid that, use a cast to
+convert the value instead of passing the result of ``config()`` to a function:
+
+.. code-block:: python
+
+    # Stops here if DATABASE_URL is missing
+    DATABASES = {"default": dj_database_url.parse(config("DATABASE_URL"))}
+
+    # Continues to the next setting
+    DATABASES = {"default": config("DATABASE_URL", cast=DatabaseURL())}
+
+You can find the code of ``DatabaseURL`` at :doc:`Casts<casts>`.
+
+For the same reason, a ``try`` statement around ``config()`` will not catch an
+``UnknownConfigurationError`` inside the block, and the setting will be reported as
+missing. Use the ``default`` argument for the settings that are optional.
+
+Only missing settings and values rejected by a cast are collected. If a loader
+fails, because a file is invalid or AWS rejected your credentials for example, the
+exception is raised immediately, since all the other settings would probably fail for
+the same reason. If there were errors before it, you will get them in a
+``ConfigurationGroupError`` with the failure of the loader as the cause.
+
+Threads started inside the block are not affected by it. ``config()`` raises an
+exception at the first error there, as usual.
+
+.. versionadded:: 4.2.0
+
+
 Configuration files discovery
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

@@ -114,7 +114,9 @@ out about the next one after fixing it.
 |                | setting                          |                                     |
 +----------------+----------------------------------+-------------------------------------+
 | Validation     | when each call runs, stops at    | when the class is instantiated,     |
-|                | the first error                  | reports every error                 |
+|                | the first error, or reports all  | reports every error                 |
+|                | of them with                     |                                     |
+|                | ``collect_errors()``             |                                     |
 +----------------+----------------------------------+-------------------------------------+
 | Types          | ``cast=config.int``, see         | the annotation of the attribute     |
 |                | :doc:`casts`                     |                                     |

@@ -11,7 +11,7 @@ What is public
 ~~~~~~~~~~~~~~
 
 Everything described in this documentation is public: ``config``,
-``Configuration``, and all the casts, wrappers, loaders, sources, formats and
+``Configuration``, ``collect_errors``, and all the casts, wrappers, loaders, sources, formats and
 exceptions, with the arguments documented here. Their names, arguments, default
 values and return types will not change.
 

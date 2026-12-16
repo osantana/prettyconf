@@ -24,3 +24,11 @@ class UnknownConfigurationError(ConfigurationError):
 
 class InvalidConfigurationError(ConfigurationError):
     pass
+
+
+class ConfigurationGroupError(ExceptionGroup, ConfigurationError):
+    def __str__(self):
+        return '\n- '.join([f'{self.message}:', *(str(error) for error in self.exceptions)])
+
+    def derive(self, excs):
+        return ConfigurationGroupError(self.message, excs)

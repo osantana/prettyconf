@@ -23,6 +23,7 @@ from .casts import (
     Tuple,
     require_cast,
 )
+from .collector import collected_errors
 from .exceptions import InvalidConfigurationError, UnknownConfigurationError
 from .loaders import Environment, RecursiveSearch
 from .wrappers import SecretValue
@@ -136,6 +137,17 @@ class Configuration:
         if self._recursive_search:
             self._recursive_search.starting_path = _caller_path()
 
+        try:
+            return self._lookup(item, cast, default, wrapper)
+        except (InvalidConfigurationError, UnknownConfigurationError) as ex:
+            errors = collected_errors.get()
+            if errors is None:
+                raise
+
+            errors.append(ex.with_traceback(None))
+            return None
+
+    def _lookup(self, item, cast, default, wrapper):
         for loader in self.loaders:
             try:
                 value = loader[item]
