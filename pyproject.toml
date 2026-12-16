@@ -1,6 +1,6 @@
 [project]
 name = "prettyconf"
-version = "4.0.1"
+version = "4.1.0"
 description = "Separation of settings from code."
 readme = "README.md"
 license = "MIT"
