@@ -1,3 +1,4 @@
+import copy
 import io
 import json
 import tomllib
@@ -63,14 +64,24 @@ class IniFormat(AbstractFormat[str]):
     def __init__(self, section='settings'):
         self.section = section
         self.parser = ConfigParser(allow_no_value=True)
+        self._unread_parser = None
+
+    def _renew_parser(self):
+        if self._unread_parser is None:
+            self._unread_parser = copy.deepcopy(self.parser)
+            return self.parser
+
+        self.parser = copy.deepcopy(self._unread_parser)
+        return self.parser
 
     def parse(self, content: str) -> Mapping[str, Any]:
+        parser = self._renew_parser()
         try:
-            self.parser.read_string(content)
-        except ConfigParserError as ex:
-            raise InvalidConfigurationFileError('Invalid INI content') from ex
+            parser.read_string(content)
+        except ConfigParserError:
+            raise InvalidConfigurationFileError('Invalid INI content') from None
 
-        if not self.parser.has_section(self.section):
+        if not parser.has_section(self.section):
             raise MissingSettingsSectionError(f'Missing [{self.section}] section')
 
-        return self.parser[self.section]
+        return parser[self.section]

@@ -45,6 +45,13 @@ PARSED_VALUES = (
         'value',
         id='line-after-unbalanced-quote',
     ),
+    pytest.param('COMMENT=v  # it\'s a "test"', 'COMMENT', 'v', id='quotes-inside-comment'),
+    pytest.param('COMMENT=v  # it\'s "open\nAFTER=w', 'AFTER', 'w', id='line-after-quotes-inside-comment'),
+    pytest.param('TRAILING="text "', 'TRAILING', 'text ', id='trailing-space-inside-quotes'),
+    pytest.param('TRAILING="text "  # comment', 'TRAILING', 'text ', id='trailing-space-inside-quotes-with-comment'),
+    pytest.param("TRAILING='a ' b  ", 'TRAILING', 'a  b', id='trailing-space-after-quotes'),
+    pytest.param('ONLY_SPACES="  "', 'ONLY_SPACES', '  ', id='only-spaces-inside-quotes'),
+    pytest.param('FIRST="a "\nSECOND=b  ', 'SECOND', 'b', id='trailing-space-in-the-line-after-quotes'),
 )
 
 SKIPPED_ENTRIES = (

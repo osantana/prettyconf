@@ -47,6 +47,7 @@ class EnvFileParser:
         self._current_key = []
         self._current_value = []
         self._current_quote = ''
+        self._quoted_length = 0
         self._key_parsed = False
         self._previous_char = ''
 
@@ -112,14 +113,16 @@ class EnvFileParser:
         return self._return_current_config()
 
     def _process_quotes(self, char):
-        if char not in QUOTES:
+        if char not in QUOTES or self.state == STATE_PARSING_COMMENT:
             return False
+
         if not self._current_quote:
             self._current_quote = char
             return True
 
         if self._current_quote == char:
             self._current_quote = ''
+            self._quoted_length = len(self._current_value)
             return True
 
         self._current_value.append(char)
@@ -186,12 +189,14 @@ class EnvFileParser:
 
     def _return_current_config(self) -> tuple[str, str]:
         key, value = ''.join(self._current_key), ''.join(self._current_value)
+        quoted, unquoted = value[: self._quoted_length], value[self._quoted_length :]
         self._reset_state()
-        return key.rstrip(), value.rstrip()
+        return key.rstrip(), quoted + unquoted.rstrip()
 
     def _reset_state(self):
         self.state = STATE_INITIAL
         self._current_key.clear()
         self._current_value.clear()
         self._current_quote = ''
+        self._quoted_length = 0
         self._key_parsed = False

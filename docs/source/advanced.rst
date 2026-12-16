@@ -294,8 +294,8 @@ For example, say you want to read YAML files:
         def parse(self, content: str):
             try:
                 return yaml.safe_load(content) or {}
-            except yaml.YAMLError as ex:
-                raise InvalidConfigurationFileError("Invalid YAML content") from ex
+            except yaml.YAMLError:
+                raise InvalidConfigurationFileError("Invalid YAML content") from None
 
 
     config.loaders = [Loader(FileSource("config.yml"), YamlFormat())]

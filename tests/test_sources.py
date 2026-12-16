@@ -261,6 +261,31 @@ def test_inifile_format_parser_can_be_configured_before_the_file_is_read(tmp_pat
     assert (loader.filename, loader.section) == (path, 'settings')
 
 
+def test_ini_format_forgets_what_is_not_in_the_content_anymore():
+    ini_format = IniFormat()
+    ini_format.parser.optionxform = str
+    ini_format.parser.read_dict({'settings': {'Configured': 'before'}})
+
+    first = ini_format.parse('[DEFAULT]\nShared = 1\n[settings]\nKept = 1\nRemoved = 1\n')
+    second = ini_format.parse('[settings]\nKept = 2\n')
+
+    assert sorted(first) == ['Configured', 'Kept', 'Removed', 'Shared']
+    assert dict(second) == {'Configured': 'before', 'Kept': '2'}
+    assert ini_format.parser['settings']['Kept'] == '2'
+
+    with pytest.raises(MissingSettingsSectionError):
+        IniFormat('other').parse('[settings]\n')
+
+
+def test_inifile_parser_can_be_used_after_the_file_is_read(inifile):
+    loader = IniFile(inifile)
+    parser = loader.content_format.parser
+
+    assert loader['KEY'] == 'Value'
+    assert parser['settings']['KEY'] == 'Value'
+    assert loader.content_format.parser is parser
+
+
 def test_attributes_deprecated_in_3_2_are_gone(tmp_path):
     def get_args(parser):
         return {'var': 'value'}

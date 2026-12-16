@@ -104,6 +104,11 @@ If the file exists but has a syntax error, the loader raises an
 missing, it raises ``MissingSettingsSectionError``. Since you chose this file
 explicitly, ``prettyconf`` doesn't hide the problem by trying the next loader.
 
+Python's ``configparser`` reads these files and gives ``%`` a special meaning,
+so write ``%%`` when a value has a percent sign. With ``password = 50%off``,
+``config("password")`` raises ``InvalidConfigurationFileError``, and with
+``password = 50%%off`` it returns ``50%off``.
+
 .. versionchanged:: 3.1.0
     ``prettyconf`` used to skip files with these problems without raising any
     errors, and would try the next loader or use the ``default``.
