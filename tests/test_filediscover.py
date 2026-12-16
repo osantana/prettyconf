@@ -1,7 +1,10 @@
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 
 from prettyconf.exceptions import InvalidPathError
-from prettyconf.loaders import RecursiveSearch
+from prettyconf.loaders import EnvFile, RecursiveSearch
 
 
 def test_config_file_parsing(create_file, files_path):
@@ -109,6 +112,28 @@ def test_discovery_skips_files_that_do_not_parse(tmp_path):
 
     assert discovery['FOO'] == 'bar'
     assert [config_file.filename for config_file in discovery.config_files] == [str(settings)]
+
+
+def test_lookup_during_the_discovery_of_another_thread_finds_the_files(tmp_path):
+    (tmp_path / '.env').write_text('SPAM=eggs\n')
+    first_is_searching = threading.Event()
+    both_are_searching = threading.Barrier(2, timeout=5)
+
+    class WaitingEnvFile(EnvFile):
+        def __init__(self, filename):
+            super().__init__(filename)
+            first_is_searching.set()
+            both_are_searching.wait()
+
+    discovery = RecursiveSearch(tmp_path, filetypes=(('.env', WaitingEnvFile),), root_path=tmp_path)
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first = executor.submit(discovery.__getitem__, 'SPAM')
+        assert first_is_searching.wait(timeout=5)
+        second = executor.submit(discovery.__getitem__, 'SPAM')
+
+        assert second.result() == 'eggs'
+        assert first.result() == 'eggs'
 
 
 def test_env_dir_wont_break_loader(files_path):
