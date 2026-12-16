@@ -97,6 +97,11 @@ IniFile
 The ``IniFile`` loader gets configuration from ``.ini`` or ``.cfg`` files. If
 the file doesn't exist, this loader will be skipped without raising any errors.
 
+Python's ``configparser`` reads these files and gives ``%`` a special meaning,
+so write ``%%`` when a value has a percent sign. With ``password = 50%off``,
+``config("password")`` raises ``InvalidConfigurationFileError``, and with
+``password = 50%%off`` it returns ``50%off``.
+
 A file that exists and cannot be used is an error. A syntax error raises
 ``InvalidConfigurationFileError``, and a file without the ``[settings]`` section
 raises ``MissingSettingsSectionError``. You asked for that file by name, so
