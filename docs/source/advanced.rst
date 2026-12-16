@@ -135,15 +135,16 @@ The loaders that come with prettyconf are built this way. ``EnvFile`` is a
 ``EnvironmentSource`` with a ``KeyValueFormat``, the format for sources that
 already give names and values.
 
-============================================ ==========================================
-``prettyconf.sources``                       reads
-============================================ ==========================================
-``EnvironmentSource()``                      ``os.environ``
-``FileSource(path)``                         the text of a file
-``DirectorySource(path)``                    a directory with one file per setting
-``CommandLineSource(parser)``                the arguments of an ``argparse`` parser
-``ParameterStoreSource(path, get_client)``   the AWS Parameter Store
-============================================ ==========================================
+================================================= ==========================================
+``prettyconf.sources``                            reads
+================================================= ==========================================
+``EnvironmentSource()``                           ``os.environ``
+``FileSource(path)``                              the text of a file
+``DirectorySource(path)``                         a directory with one file per setting
+``CommandLineSource(parser)``                     the arguments of an ``argparse`` parser
+``ParameterStoreSource(path, get_client)``        the AWS Parameter Store
+``SecretsManagerSource(secret_id, get_client)``   the text of a secret in AWS Secrets Manager
+================================================= ==========================================
 
 ======================== ====================================================
 ``prettyconf.formats``   parses
@@ -179,6 +180,49 @@ is seen on the next lookup and a file that is not text only fails for the
 setting that names it. The line break at the end of the file is dropped. Files
 whose name starts with a dot and subdirectories are not settings. When the
 directory does not exist, on your machine for example, the loader is skipped.
+
+.. _secrets-manager:
+
+Secrets in AWS Secrets Manager
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``SecretsManagerSource`` reads one secret, by its name or ARN. Secrets Manager
+usually keeps a JSON object with several settings in a secret, so it goes with
+``JsonFormat``:
+
+.. code-block:: python
+
+    from prettyconf import config
+    from prettyconf.formats import JsonFormat
+    from prettyconf.loaders import Environment, Loader
+    from prettyconf.sources import SecretsManagerSource
+
+    config.loaders = [Environment(), Loader(SecretsManagerSource("prod/app"), JsonFormat())]
+
+    DATABASE_URL = config("DATABASE_URL", wrapper=config.secret)
+
+It needs ``boto3``, which comes with ``pip install prettyconf[aws]``. ``boto3``
+finds the region and the credentials where it always does. To choose them,
+write a function that returns the client:
+
+.. code-block:: python
+
+    import boto3
+
+
+    def get_client():
+        return boto3.client("secretsmanager", region_name="eu-west-1")
+
+
+    secrets = Loader(SecretsManagerSource("prod/app", get_client), JsonFormat())
+
+A secret that does not exist is an error, and so is a rejected credential: what
+``boto3`` raised reaches the code that called ``config()``. Where there is no
+access to AWS, on your machine for example, leave the loader out of
+``config.loaders``. A binary secret is read as UTF-8 text, and one that is not
+text raises ``InvalidConfigurationFileError``.
+
+.. versionadded:: 4.1.0
 
 Settings in a TOML file
 ~~~~~~~~~~~~~~~~~~~~~~~
@@ -220,7 +264,7 @@ source again:
 This only matters for code that calls ``config()`` while the application runs.
 A setting read once at import time keeps the value it got. When the source
 fails during one of these readings, the error reaches the ``config()`` call
-that caused it. ``SecretsManagerSource`` is the example source shown below.
+that caused it.
 
 Writing a format or a source
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -249,28 +293,33 @@ reads YAML:
     config.loaders = [Loader(FileSource("config.yml"), YamlFormat())]
 
 To read from a place prettyconf does not know, write the source. This one
-fetches a secret from AWS Secrets Manager. The secret is a JSON object with
-several settings, so ``JsonFormat`` does the rest:
+fetches a secret from Google Cloud Secret Manager. The secret is a JSON object
+with several settings, so ``JsonFormat`` does the rest:
 
 .. code-block:: python
 
-    import boto3
+    from google.cloud import secretmanager
     from prettyconf import config
     from prettyconf.formats import JsonFormat
     from prettyconf.loaders import Environment, Loader
     from prettyconf.sources import AbstractSource
 
 
-    class SecretsManagerSource(AbstractSource[str]):
-        def __init__(self, secret_id):
-            self.secret_id = secret_id
+    class GoogleSecretSource(AbstractSource[str]):
+        def __init__(self, name):
+            self.name = name
+
+        def __str__(self):
+            return self.name
 
         def read(self) -> str:
-            client = boto3.client("secretsmanager")
-            return client.get_secret_value(SecretId=self.secret_id)["SecretString"]
+            client = secretmanager.SecretManagerServiceClient()
+            response = client.access_secret_version(name=self.name)
+            return response.payload.data.decode()
 
 
-    config.loaders = [Environment(), Loader(SecretsManagerSource("prod/app"), JsonFormat())]
+    secret = GoogleSecretSource("projects/my-project/secrets/app/versions/latest")
+    config.loaders = [Environment(), Loader(secret, JsonFormat())]
 
     DATABASE_URL = config("DATABASE_URL", wrapper=config.secret)
 
@@ -281,7 +330,9 @@ checker reports a ``FileSource`` joined with a ``KeyValueFormat``.
 Errors follow one rule. When the place a source reads from does not exist and
 that is a normal situation, like an optional file, the source raises
 ``SourceNotFoundError`` and the loader is skipped. Any other exception, a
-rejected credential for example, reaches the code that called ``config()``. A
+rejected credential for example, reaches the code that called ``config()``,
+apart from ``KeyError``, which means that the loader does not have the setting.
+Do not let one out of ``read``, or the source is skipped without a word. A
 format raises ``InvalidConfigurationFileError`` for content it cannot parse,
 and the loader adds the name of the source to the message.
 

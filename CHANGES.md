@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.1.0
+
+- Add `SecretsManagerSource`, which reads a secret from AWS Secrets Manager:
+  `Loader(SecretsManagerSource("prod/app"), JsonFormat())`. It needs the `aws`
+  feature, as `AwsParameterStore` does. A secret that does not exist is an
+  error, and a binary secret is read as UTF-8 text.
+
 ## 4.0.0
 
 ### Upgrading

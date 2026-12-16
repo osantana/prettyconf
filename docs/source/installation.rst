@@ -13,8 +13,9 @@ First you need to install ``prettyconf`` library:
 
     pip install prettyconf
 
-The ``AwsParameterStore`` configuration loader depends on the ``boto3`` package.
-If you need to use it, install ``prettyconf`` with the optional feature ``aws``:
+The ``AwsParameterStore`` loader and the ``SecretsManagerSource`` source depend on
+the ``boto3`` package. If you need one of them, install ``prettyconf`` with the
+optional feature ``aws``:
 
 .. code-block:: sh
 

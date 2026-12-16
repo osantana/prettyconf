@@ -132,11 +132,11 @@ after fixing the first.
 |                |                                  | typing-inspection                   |
 +----------------+----------------------------------+-------------------------------------+
 
-pydantic-settings also reads from more places: a directory with one file per
-secret, YAML and TOML files, and the secret managers of AWS, Azure and Google
-Cloud. prettyconf reads environment variables, ``.env`` and ``.ini`` files,
-command line arguments and the AWS Parameter Store, and you write a loader for
-anything else.
+The two read environment variables, ``.env``, JSON and TOML files, a directory
+with one file per secret, command line arguments and AWS Secrets Manager.
+pydantic-settings also reads YAML files and the secret managers of Azure and
+Google Cloud. prettyconf also reads ``.ini`` files and the AWS Parameter Store,
+and you write a source for anything else, see :ref:`writing-loaders`.
 
 The dependencies weigh differently in each project. pydantic has a compiled
 core, and prettyconf is plain Python with nothing to install besides itself. If

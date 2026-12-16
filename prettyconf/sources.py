@@ -3,6 +3,11 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+try:
+    import boto3
+except ImportError:
+    boto3 = None  # ty: ignore[invalid-assignment]
+
 from .exceptions import InvalidConfigurationFileError, SourceNotFoundError
 
 
@@ -146,3 +151,31 @@ class ParameterStoreSource(AbstractSource[Mapping[str, Any]]):
                 return parameters
 
             arguments['NextToken'] = next_token
+
+
+def _secrets_manager_client():
+    if not boto3:
+        raise RuntimeError(
+            'SecretsManagerSource requires [aws] feature. Please install it: "pip install prettyconf[aws]"'
+        )
+
+    return boto3.client('secretsmanager')
+
+
+class SecretsManagerSource(AbstractSource[str]):
+    def __init__(self, secret_id, get_client=_secrets_manager_client):
+        self.secret_id = secret_id
+        self.get_client = get_client
+
+    def __str__(self):
+        return self.secret_id
+
+    def read(self) -> str:
+        response = self.get_client().get_secret_value(SecretId=self.secret_id)
+        if 'SecretString' in response:
+            return response['SecretString']
+
+        try:
+            return response['SecretBinary'].decode()
+        except UnicodeDecodeError as ex:
+            raise InvalidConfigurationFileError(f'Secret {self.secret_id} is not text') from ex

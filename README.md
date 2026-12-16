@@ -19,8 +19,8 @@ Django, Flask, FastAPI or a plain command line script.
 pip install prettyconf
 ```
 
-The `AwsParameterStore` loader depends on `boto3`. Install the optional `aws`
-feature if you need it:
+The `AwsParameterStore` loader and the `SecretsManagerSource` source depend on
+`boto3`. Install the optional `aws` feature if you need one of them:
 
 ```sh
 pip install prettyconf[aws]

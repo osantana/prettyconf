@@ -273,6 +273,8 @@ and ``SecureString``. All types are read as strings, however, decryption of
     config.loaders = [AwsParameterStore(path='/api')]
     config('debug')  # will look for a parameter named "/api/debug" in the store
 
+For AWS Secrets Manager, see :ref:`secrets-manager`.
+
 .. versionchanged:: 3.1.0
     The loader used to be skipped when the parameter store could not be
     reached. With wrong credentials the application started with the
