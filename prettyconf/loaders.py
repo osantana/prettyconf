@@ -1,6 +1,7 @@
 import datetime
 import time
 from collections.abc import Callable
+from configparser import InterpolationError
 from pathlib import Path
 from typing import TypeVar
 
@@ -96,7 +97,13 @@ class Loader(AbstractConfigurationLoader):
         if not self.check():
             raise KeyError(f'{item!r}')
 
-        return self._load()[self.var_format(item)]
+        name = self.var_format(item)
+        try:
+            return self._load()[name]
+        except InterpolationError:
+            raise InvalidConfigurationFileError(
+                f"Invalid '%' in the value of {name!r} in {self.source}. Write '%%' for a literal '%'"
+            ) from None
 
 
 class CommandLine(Loader):
