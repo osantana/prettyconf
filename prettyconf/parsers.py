@@ -112,8 +112,9 @@ class EnvFileParser:
         return self._return_current_config()
 
     def _process_quotes(self, char):
-        if char not in QUOTES:
+        if char not in QUOTES or self.state == STATE_PARSING_COMMENT:
             return False
+
         if not self._current_quote:
             self._current_quote = char
             return True
