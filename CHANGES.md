@@ -1,5 +1,28 @@
 # Changelog
 
+## 4.0.1
+
+### Fixes
+
+- Keep rejected values out of the traceback. The error message never had
+  the value, but the original exception, printed above it, did. For a
+  setting `"hunter2"` read with `config.int`, the log showed `invalid
+  literal for int() with base 10: 'hunter2'`. It also happened with other
+  casts and with a `.ini` file that does not parse.
+- Fix a setting reported as missing, or replaced by its `default`, when
+  two threads made the first lookups at the same time. One of them did
+  not wait for the other to finish searching for the files.
+- Ignore the quotes in a `.env` comment. `KEY=v  # it's a "test"` used to
+  add two quotes to the value.
+- Keep the spaces at the end of a quoted value in a `.env` file.
+  `KEY="abc "` used to lose the space.
+- Raise `InvalidConfigurationFileError` for a value with an invalid `%`
+  in a `.ini` file, such as `password = 50%off`. The exception used to
+  come from `configparser` and it showed part of the value. Write `%%`
+  when you need a percent sign.
+- Stop returning a setting that was removed from a `.ini` source, when
+  the loader has a `ttl` and reads the source again.
+
 ## 4.0.0
 
 ### Upgrading
