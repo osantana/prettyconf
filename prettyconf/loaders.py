@@ -268,18 +268,20 @@ class RecursiveSearch(AbstractConfigurationLoader):
         return config_files
 
     def _discover(self):
-        self._config_files = []
+        config_files = []
 
         path = Path(self.starting_path)
         root_path = Path(self.root_path)
         while True:
             if path.is_dir():
-                self._config_files += self._scan_path(path)
+                config_files += self._scan_path(path)
 
             if path == root_path:
                 break
 
             path = path.parent
+
+        self._config_files = config_files
 
     @property
     def config_files(self):
