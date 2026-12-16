@@ -2,6 +2,7 @@ import datetime
 import decimal
 import enum
 import pathlib
+import traceback
 
 import pytest
 
@@ -245,6 +246,34 @@ def test_limits_of_a_cast_apply_to_the_elements_of_a_list():
     assert ports('80, 443') == [80, 443]
     with pytest.raises(InvalidConfigurationError, match='at most 65535'):
         ports('80, 70000')
+
+
+@pytest.mark.parametrize(
+    ('cast', 'value'),
+    [
+        (config.boolean, 'super-secret'),
+        (config.int, 'super-secret'),
+        (config.float, 'super-secret'),
+        (config.decimal, 'super-secret'),
+        (config.timedelta, 'super-secret'),
+        (config.url, 'super-secret'),
+        (config.url, 'postgres://user:password@host:super-secret/db'),
+        (config.enum(LogLevel), 'super-secret'),
+        (config.option({'production': 1}), 'super-secret'),
+        (config.eval, 'super-secret'),
+        (config.eval, 'super-secret('),
+        (config.json, 'super-secret'),
+        (config.base64, 'super-secret'),
+        (config.list[config.int], '1, super-secret'),
+    ],
+)
+def test_no_cast_puts_the_rejected_value_in_the_traceback(monkeypatch, cast, value):
+    monkeypatch.setenv('SETTING', value)
+
+    with pytest.raises(InvalidConfigurationError) as error:
+        config('SETTING', cast=cast)
+
+    assert 'super-secret' not in ''.join(traceback.format_exception(error.value))
 
 
 def test_timedelta_and_url_shortcuts(monkeypatch):
