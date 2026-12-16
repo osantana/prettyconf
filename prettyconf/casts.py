@@ -53,32 +53,32 @@ class Integer(BoundedCast[int]):
     def __call__(self, value) -> int:
         try:
             return self._check(int(value))
-        except (TypeError, ValueError) as ex:
-            raise InvalidConfigurationError('Value is not a valid integer') from ex
+        except (TypeError, ValueError):
+            raise InvalidConfigurationError('Value is not a valid integer') from None
 
 
 class Float(BoundedCast[float]):
     def __call__(self, value) -> float:
         try:
             return self._check(float(value))
-        except (TypeError, ValueError) as ex:
-            raise InvalidConfigurationError('Value is not a valid float') from ex
+        except (TypeError, ValueError):
+            raise InvalidConfigurationError('Value is not a valid float') from None
 
 
 class Decimal(BoundedCast[decimal.Decimal]):
     def __call__(self, value) -> decimal.Decimal:
         try:
             return self._check(decimal.Decimal(value))
-        except (decimal.InvalidOperation, TypeError, ValueError) as ex:
-            raise InvalidConfigurationError('Value is not a valid decimal') from ex
+        except (decimal.InvalidOperation, TypeError, ValueError):
+            raise InvalidConfigurationError('Value is not a valid decimal') from None
 
 
 class Path(AbstractCast[pathlib.Path]):
     def __call__(self, value) -> pathlib.Path:
         try:
             return pathlib.Path(value)
-        except TypeError as ex:
-            raise InvalidConfigurationError('Value is not a valid path') from ex
+        except TypeError:
+            raise InvalidConfigurationError('Value is not a valid path') from None
 
 
 class Timedelta(BoundedCast[datetime.timedelta]):
@@ -113,8 +113,8 @@ class Timedelta(BoundedCast[datetime.timedelta]):
 
         try:
             return self._check(self._parse(str(value).strip()))
-        except (ValueError, OverflowError) as ex:
-            raise InvalidConfigurationError('Value is not a valid duration') from ex
+        except (ValueError, OverflowError):
+            raise InvalidConfigurationError('Value is not a valid duration') from None
 
 
 class URL(AbstractCast[urllib.parse.SplitResult]):
@@ -125,8 +125,8 @@ class URL(AbstractCast[urllib.parse.SplitResult]):
         try:
             url = urllib.parse.urlsplit(value)
             url.port  # noqa: B018 - reading the port is what validates it
-        except ValueError as ex:
-            raise InvalidConfigurationError('Value is not a valid URL') from ex
+        except ValueError:
+            raise InvalidConfigurationError('Value is not a valid URL') from None
 
         separator = value[len(url.scheme) : len(url.scheme) + 3]
         if not url.scheme or separator != '://':
@@ -150,17 +150,17 @@ class Enum(AbstractCast[MemberT]):
 
         try:
             return self.members(value)
-        except ValueError as ex:
+        except ValueError:
             choices = ', '.join(member.name for member in self.members)
-            raise InvalidConfigurationError(f'Value is not one of the valid options: {choices}') from ex
+            raise InvalidConfigurationError(f'Value is not one of the valid options: {choices}') from None
 
 
 class Eval(AbstractCast[Any]):
     def __call__(self, value) -> Any:
         try:
             return ast.literal_eval(value)
-        except (ValueError, TypeError, SyntaxError, MemoryError, RecursionError) as ex:
-            raise InvalidConfigurationError('Value is not a valid Python literal') from ex
+        except (ValueError, TypeError, SyntaxError, MemoryError, RecursionError):
+            raise InvalidConfigurationError('Value is not a valid Python literal') from None
 
 
 class Boolean(AbstractCast[bool]):
@@ -186,8 +186,8 @@ class Boolean(AbstractCast[bool]):
     def __call__(self, value) -> bool:
         try:
             return self.values[str(value).lower()]
-        except KeyError as ex:
-            raise InvalidConfigurationError('Value is not a valid boolean') from ex
+        except KeyError:
+            raise InvalidConfigurationError('Value is not a valid boolean') from None
 
 
 class DelimitedSequence(AbstractCast[T]):
@@ -292,9 +292,9 @@ class Option(AbstractCast[T]):
     def __call__(self, value) -> T:
         try:
             return self.options[value]
-        except KeyError as ex:
+        except KeyError:
             choices = ', '.join(repr(option) for option in self.options)
-            raise InvalidConfigurationError(f'Value is not one of the valid options: {choices}') from ex
+            raise InvalidConfigurationError(f'Value is not one of the valid options: {choices}') from None
 
 
 class JSON(AbstractCast[Any]):
@@ -363,8 +363,8 @@ class Base64(AbstractCast[ContentT]):
         try:
             data = self._join_lines(value)
             content = base64.b64decode(data, validate=True)
-        except (binascii.Error, TypeError, AttributeError, UnicodeEncodeError) as ex:
-            raise InvalidConfigurationError('Value is not a valid base64 encoded file') from ex
+        except (binascii.Error, TypeError, AttributeError, UnicodeEncodeError):
+            raise InvalidConfigurationError('Value is not a valid base64 encoded file') from None
 
         if base64.b64encode(content) != data:
             raise InvalidConfigurationError('Value is not canonically encoded base64')
@@ -374,8 +374,8 @@ class Base64(AbstractCast[ContentT]):
 
         try:
             return content.decode(self.encoding)
-        except (UnicodeDecodeError, LookupError) as ex:
-            raise InvalidConfigurationError(f'Base64 encoded file is not valid {self.encoding}') from ex
+        except (UnicodeDecodeError, LookupError):
+            raise InvalidConfigurationError(f'Base64 encoded file is not valid {self.encoding}') from None
 
     def __call__(self, value) -> ContentT:
         return self._decode(value)

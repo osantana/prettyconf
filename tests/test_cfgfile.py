@@ -1,3 +1,5 @@
+import traceback
+
 import pytest
 
 from prettyconf import Configuration
@@ -62,6 +64,17 @@ def test_fail_ini_file_that_does_not_parse(tmp_path, content):
 
     with pytest.raises(InvalidConfigurationFileError, match=r'settings\.ini'):
         return IniFile(inifile)['key']
+
+
+@pytest.mark.parametrize('content', ['super-secret\n', '[settings]\n= super-secret\n'])
+def test_ini_file_that_does_not_parse_is_not_in_the_traceback(tmp_path, content):
+    inifile = tmp_path / 'settings.ini'
+    inifile.write_text(content)
+
+    with pytest.raises(InvalidConfigurationFileError) as error:
+        IniFile(inifile)['key']
+
+    assert 'super-secret' not in ''.join(traceback.format_exception(error.value))
 
 
 def test_invalid_ini_file_does_not_fall_back_to_the_default(files_path):
