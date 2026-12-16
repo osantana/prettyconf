@@ -47,6 +47,24 @@ The hierarchy is:
     * ``MissingSettingsSectionError`` - ``prettyconf`` could not find the
       ``[settings]`` section in an ``.ini``/``.cfg`` file.
 
+  * ``ConfigurationGroupError`` - there were missing or invalid settings in a
+    ``collect_errors()`` block. See :ref:`collect-errors`.
+
+``ConfigurationGroupError`` is also an ``ExceptionGroup``. The exception of each
+setting is in its ``exceptions`` attribute, and you can handle them by type with
+``except*``:
+
+.. code-block:: python
+
+    try:
+        with collect_errors():
+            from .base import *
+    except* UnknownConfigurationError as group:
+        print(f"{len(group.exceptions)} settings are missing")
+
+.. versionadded:: 4.2.0
+    ``ConfigurationGroupError``.
+
 .. versionchanged:: 3.0.0
     These exceptions were renamed and now have an ``Error`` suffix. The old names
     (``ConfigurationException``, ``InvalidConfiguration``, ``InvalidPath``,

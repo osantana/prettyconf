@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.2.0
+
+- Add `collect_errors()` to report every missing or invalid setting at
+  once. Use it as `with collect_errors():` around your settings and you
+  will get a single `ConfigurationGroupError` with all the errors at the
+  end of the block.
+
 ## 4.1.0
 
 - Add `SecretLoader` to read settings from AWS Secrets Manager, Google
