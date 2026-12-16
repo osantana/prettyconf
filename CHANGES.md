@@ -2,138 +2,133 @@
 
 ## 4.1.0
 
-- Add `SecretsManagerSource`, which reads a secret from AWS Secrets Manager:
-  `Loader(SecretsManagerSource("prod/app"), JsonFormat())`. It needs the `aws`
-  feature, as `AwsParameterStore` does. A secret that does not exist is an
-  error, and a binary secret is read as UTF-8 text.
+- Add `SecretsManagerSource` to read settings from AWS Secrets Manager:
+  `Loader(SecretsManagerSource("prod/app"), JsonFormat())`. Like
+  `AwsParameterStore`, it requires the optional feature `aws`.
 
 ## 4.0.0
 
 ### Upgrading
 
-- Install the last 3.x release first, with `pip install "prettyconf<4"`,
-  and run your settings and your tests with
-  `python -W error::DeprecationWarning`. What this release removes or
-  changes emits a `DeprecationWarning` there, apart from the end of
-  support for Python 3.10, 3.11 and 3.12. Fix what is reported, then
-  install 4.0 on Python 3.13 or newer.
+- Before upgrading, install the last 3.x release with
+  `pip install "prettyconf<4"`, run your project and its tests with
+  `python -W error::DeprecationWarning` and fix the errors you get. That
+  release emits a `DeprecationWarning` for almost everything we removed or
+  changed in 4.0. The only exception is the support for Python 3.10, 3.11
+  and 3.12. After that, install 4.0 using Python 3.13 or newer.
 
 ### Backward incompatible changes
 
 - Drop support for Python 3.10, 3.11 and 3.12. The minimum supported
-  version is now 3.13. On an older Python, `pip` and `uv` keep
-  installing the last 3.x release.
-- A cast has to be an `AbstractCast` instance. `cast=int`, `cast=bool`,
-  a plain function or a lambda raise `TypeError`, after emitting a
-  `DeprecationWarning` since 3.1.0. Use the `config.*` casts, or inherit
-  from `AbstractCast` to write your own. The same goes for the cast between
-  brackets in `config.list[...]`, `config.tuple[...]` and
-  `config.base64[...]`. Type checkers now report these calls too.
+  version is now 3.13. If you use an older version, `pip` and `uv` will
+  install the last 3.x release.
+- Casts must be instances of `AbstractCast`. Passing `int`, `bool`, a plain
+  function or a lambda was deprecated in 3.1.0 and now raises `TypeError`.
+  Use the `config.*` casts, or inherit from `AbstractCast` to write your
+  own. This also applies to the casts between the brackets of
+  `config.list[...]`, `config.tuple[...]` and `config.base64[...]`. Type
+  checkers now report this error too.
 - Remove the exception names deprecated in 3.0.0:
   `ConfigurationException`, `InvalidConfiguration`, `InvalidPath`,
   `UnknownConfiguration`, `InvalidConfigurationFile` and
   `MissingSettingsSection`. Use the names with the `Error` suffix.
 - Remove `IniFile.parser`, `EnvFile.configs` and `CommandLine.configs`,
-  deprecated in 3.2.0. Use `content_format.parser` to reach the
-  `ConfigParser` of an `IniFile`. Read the values of a loader through the
-  loader, and write a source to give a loader values of your own.
-- `AwsParameterStore` without `region_name` leaves the region to
-  `boto3`, which reads `AWS_DEFAULT_REGION` and the AWS configuration
-  files. It used `us-east-1` whatever they said, and emitted a
-  `DeprecationWarning` since 3.3.0. Pass `region_name='us-east-1'` to
-  keep reading from that region.
+  deprecated in 3.2.0. If you need the `ConfigParser` of an `IniFile`, use
+  `content_format.parser`. In the other cases, get the values from the
+  loader itself, or write a source if you want to provide your own values.
+- `AwsParameterStore` doesn't use `us-east-1` as the default region
+  anymore. This default was deprecated in 3.3.0. If you don't pass
+  `region_name`, `boto3` gets the region from `AWS_DEFAULT_REGION` or from
+  the AWS configuration files.
 
 ### Other changes
 
-- 4.0 is the last release that breaks compatibility. The new Compatibility
-  page of the docs says what that covers: what is public, that a deprecated
-  name is no longer removed, and that from now on support for a Python
-  version ends in a minor release after its end of life.
-- Add `DirectorySource`, which reads a directory with one file per
-  setting, the way Docker and Kubernetes mount secrets:
-  `Loader(DirectorySource("/run/secrets"), KeyValueFormat())`. Each file is
-  read when its setting is asked for, so a rotated secret is seen on the
-  next lookup.
-- Add `TomlFormat`, which reads a TOML document or one table of it:
-  `Loader(FileSource("pyproject.toml"), TomlFormat("tool.myapp"))`.
-- `Loader` takes a `ttl`, as a keyword argument. After that time the next
-  lookup reads the source again, for sources whose values change while the
-  application runs.
-- `config.json` takes `dict` or `list` between brackets.
-  `config.json[dict]` raises `InvalidConfigurationError` when the document
-  is anything but a JSON object, and type checkers see `dict[str, Any]`
-  where `config.json` alone gives `Any`. Only the outside of the document
-  is checked.
+- This is the last release with breaking changes. The documentation has a
+  new Compatibility page that explains what you can rely on from now on.
+- Add `DirectorySource` to read settings from a directory with one file per
+  setting, like the secrets mounted by Docker and Kubernetes:
+  `Loader(DirectorySource("/run/secrets"), KeyValueFormat())`. It only
+  reads a file when you ask for its setting, so you get the new value of a
+  rotated secret on the next lookup.
+- Add `TomlFormat` to read settings from a TOML file, or from a table in
+  it: `Loader(FileSource("pyproject.toml"), TomlFormat("tool.myapp"))`.
+- Add a `ttl` keyword argument to `Loader`. Once this time has passed, the
+  next lookup reads the source again. Use it if the values can change while
+  your application is running.
+- Add support for `config.json[dict]` and `config.json[list]`. They raise
+  `InvalidConfigurationError` if the JSON document has another type, and
+  type checkers infer `dict[str, Any]` or `list[Any]` instead of `Any`.
+  They don't validate the keys and values of the document.
 
 ## 3.3.1
 
-- Fix `config.list` and `config.tuple` receiving a value that already is
-  a list or a tuple, as a `default` or from a `JsonFormat` source. The
-  elements were glued into one, so `default=["a", "b"]` came back as
-  `["ab"]`, and a list of numbers raised `TypeError`. Each element now
-  goes through the element cast.
-- Fix `config.list` and `config.tuple` given a value that is neither text
-  nor a sequence, such as `default=None`. They raised a `TypeError` that
-  did not name the setting, or returned the keys of a `dict` glued into one
-  element. They now raise `InvalidConfigurationError`, as the other casts
-  do.
-- Fix `Boolean(values)` ignoring values that were not a `dict`. A
-  mapping of another type or a list of pairs was dropped without a word, and
-  the cast kept only the default values. It now takes anything a `dict` is
-  built from, and Python raises `TypeError` or `ValueError` for what is
-  not.
+- Fix `config.list` and `config.tuple` when the value already is a list or a
+  tuple, like a `default` or a value read with `JsonFormat`. They used to
+  join all the elements, so `default=["a", "b"]` returned `["ab"]` and a
+  list of numbers raised `TypeError`. Now they apply the cast to each
+  element.
+- Fix `config.list` and `config.tuple` when the value is not a text or a
+  sequence, like `default=None`. They used to raise a `TypeError` without
+  the name of the setting or, with a `dict`, return all its keys joined in a
+  single element. Now they raise `InvalidConfigurationError` like the other
+  casts.
+- Fix `Boolean(values)` when `values` is not a `dict`. It used to ignore
+  other types of mappings and lists of pairs, and you would only have the
+  default values. Now it accepts anything that you can pass to `dict()`, and
+  raises `TypeError` or `ValueError` if you pass something else.
 
 ## 3.3.0
 
 ### Deprecations
 
-- `AwsParameterStore` emits a `DeprecationWarning` when `region_name`
-  is left out. It uses `us-east-1` then, whatever `AWS_DEFAULT_REGION`
-  and the AWS configuration files say. In 4.0 the region is left to
-  `boto3`, which reads both. Pass `region_name` to keep a fixed region,
-  or `region_name=None` to leave it to `boto3` already.
+- `AwsParameterStore` emits a `DeprecationWarning` if you don't pass
+  `region_name`. In this case it uses `us-east-1`, even if you have another
+  region in `AWS_DEFAULT_REGION` or in the AWS configuration files. In 4.0
+  it will use the region that `boto3` finds there. If you want that now,
+  pass `region_name=None`. If you need a fixed region, pass its name.
 
 ## 3.2.0
 
 ### Deprecations
 
 - `IniFile.parser`, `EnvFile.configs` and `CommandLine.configs` emit a
-  `DeprecationWarning` when read or assigned, and will be removed in 4.0.
-  They exposed what the loaders keep inside, and 3.1.0 only kept them to
-  stay compatible. Use `content_format.parser` to reach the
-  `ConfigParser` of an `IniFile`. Read the values of a loader through the
-  loader, and write a source to give a loader values of your own.
+  `DeprecationWarning` when you read or change them, and we will remove them
+  in 4.0. They are internal details of the loaders that we only kept in
+  3.1.0 for compatibility. If you need the `ConfigParser` of an `IniFile`,
+  use `content_format.parser`. In the other cases, get the values from the
+  loader itself, or write a source if you want to provide your own values.
 
 ## 3.1.0
 
 ### Backward incompatible changes
 
-- A loader no longer hides the reason it could not load. `IniFile` raises
-  `InvalidConfigurationFileError` for a file that does not parse and
-  `MissingSettingsSectionError` for a file without the `[settings]`
-  section, and `AwsParameterStore` lets the `boto3` error through when
-  the parameter store cannot be reached. Both used to be skipped in silence:
-  with wrong AWS credentials or a typo in an `.ini` file the application
-  started with the `default` of every setting. A file that does not exist
-  is still skipped. If the same code runs where there is no access to AWS,
-  leave `AwsParameterStore` out of `config.loaders` there.
-- `config.eval` raises `InvalidConfigurationError` for an invalid value,
-  where it used to raise the `ValueError` or `SyntaxError` of
-  `ast.literal_eval`. Code that caught those needs to catch
-  `InvalidConfigurationError` instead.
+- `IniFile` and `AwsParameterStore` no longer hide errors. `IniFile` raises
+  `InvalidConfigurationFileError` if it can't parse the file and
+  `MissingSettingsSectionError` if the file doesn't have the `[settings]`
+  section. `AwsParameterStore` raises the exception it got from `boto3` if
+  it can't reach the parameter store. `prettyconf` used to skip these
+  loaders, so an application with the wrong AWS credentials or a typo in an
+  `.ini` file would start with the `default` of every setting. It still
+  skips files that don't exist. If you also run your code without access to
+  AWS, don't include `AwsParameterStore` in `config.loaders` there.
+- `config.eval` raises `InvalidConfigurationError` if the value is invalid.
+  It used to raise the `ValueError` or `SyntaxError` it got from
+  `ast.literal_eval`. If your code catches these exceptions, change it to
+  catch `InvalidConfigurationError`.
 
 ### Other changes
 
-- Add a `wrapper` argument to `config()`. It is called with the value the
-  cast returned: `config("PIN", cast=config.int, wrapper=config.secret)`.
-- Add the `config.secret` wrapper. It returns a `SecretValue`, which prints
-  as `***` and gives the value back through `reveal()`. A `SecretValue`
-  is not a string: `json.dumps` and concatenation raise `TypeError`. Type
-  checkers keep the type of the value, so the example above is a
-  `SecretValue[int]`.
+- Add a `wrapper` argument to `config()`. `prettyconf` calls it with the
+  value returned by the cast:
+  `config("PIN", cast=config.int, wrapper=config.secret)`.
+- Add the `config.secret` wrapper to keep secrets out of logs. It returns a
+  `SecretValue`, which is printed as `***`, and you call `reveal()` to get
+  the real value. You can't use it as a string in `json.dumps` or in a
+  concatenation. Type checkers know the type of the value inside it, so the
+  example above returns a `SecretValue[int]`.
 - Add the `config.int` and `config.float` casts. Unlike `cast=int`, they
-  raise `InvalidConfigurationError` naming the variable, and never put the
-  rejected value in the message.
+  raise `InvalidConfigurationError` with the name of the variable and
+  without the value in the message.
 - Add the `config.decimal` and `config.path` casts, for `decimal.Decimal`
   and `pathlib.Path`.
 - Add the `config.timedelta` cast, which reads a duration into a
@@ -142,63 +137,63 @@
 - Add the `config.url` cast, which returns the result of
   `urllib.parse.urlsplit` after checking that the value has a scheme
   followed by `://` and a valid port.
-- `Integer`, `Float`, `Decimal` and `Timedelta` take a `minimum`
-  and a `maximum`: `cast=Integer(minimum=1, maximum=65535)`. A value
-  outside the limits raises `InvalidConfigurationError` naming the limit.
+- Add `minimum` and `maximum` arguments to `Integer`, `Float`, `Decimal` and
+  `Timedelta`: `cast=Integer(minimum=1, maximum=65535)`. They raise
+  `InvalidConfigurationError`, with the limit in the message, if the value
+  is outside the limits.
 - Add the `config.enum` cast: `config.enum(LogLevel)` accepts the name or
-  the value of a member and returns the member. An invalid value is reported
-  with the list of valid names.
-- `config.list` and `config.tuple` take an element cast:
-  `config.list[config.int]` returns a `list[int]`, for the type checker
-  and at runtime.
-- `config.base64` takes the cast of its content the same way:
-  `config.base64[config.json]` decodes the value and reads the result as
-  JSON. The content reaches the other cast as UTF-8 text, or in the encoding
-  given to `Base64`.
-- The casts page describes the builtin casts by what they do: return a type,
-  read a format, or undo an encoding.
-- `config.eval` is now a cast object like the others, instead of a bare
-  function, and its error message no longer carries the value.
+  the value of a member and returns the member. If it can't find the member,
+  the error message has a list of the valid names.
+- Add support for casts between the brackets of `config.list` and
+  `config.tuple`. For example, `config.list[config.int]` returns a
+  `list[int]`.
+- Add support for casts between the brackets of `config.base64`. For
+  example, `config.base64[config.json]` decodes the value and reads the
+  result as JSON. It decodes the content as UTF-8, or with the encoding you
+  passed to `Base64`.
+- Reorganize the list of builtin casts in the documentation.
+- `config.eval` is now a cast object like the others, instead of a plain
+  function, and its error message no longer includes the value.
 - Add namespaces: `config["AUTH0_"]` returns a configuration that adds the
   prefix to every name, so `config["AUTH0_"]("TOKEN")` reads
   `AUTH0_TOKEN`. Namespaces can be nested and take the same arguments as
   `config`.
 - Split the loaders into sources and formats. A source knows where the
   configuration lives (`EnvironmentSource`, `FileSource`,
-  `CommandLineSource`, `ParameterStoreSource`), a format turns its
+  `CommandLineSource`, `ParameterStoreSource`) and a format turns its
   content into names and values (`KeyValueFormat`, `EnvFormat`,
-  `IniFormat`, `JsonFormat`), and `Loader` joins one of each:
-  `Loader(FileSource("secrets.json"), JsonFormat())`. Reading from a vault
-  or a new file format now takes one small class instead of a whole loader.
-  The existing loaders are built this way and keep their arguments,
-  attributes and behaviour.
-- `IniFile` and `RecursiveSearch` skip a directory whose name ends in
-  `.ini` or `.cfg`, as `EnvFile` already did, instead of raising
+  `IniFormat`, `JsonFormat`). Use `Loader` to combine them:
+  `Loader(FileSource("secrets.json"), JsonFormat())`. If you need to read
+  from a vault or from another file format, you can write a small class
+  instead of a whole loader. The arguments, attributes and behaviour of the
+  existing loaders didn't change.
+- `IniFile` and `RecursiveSearch` skip directories with names ending in
+  `.ini` or `.cfg`, like `EnvFile` already did, instead of raising
   `IsADirectoryError`.
-- `RecursiveSearch` skips every file that does not parse. A `tox.ini` or
-  `setup.cfg` with a duplicated option, or a `.env` that is not text,
-  used to stop `config()` with an error of `configparser` or a
-  `UnicodeDecodeError`.
-- `AbstractCast` is generic on the type the cast returns:
-  `class Percentage(AbstractCast[float])`. PyCharm now infers the type of
-  `config.base64`, `Base64("utf-8")` and `config.option(...)`, which it
-  reported as an unsolved type variable since 3.0.0.
+- `RecursiveSearch` skips all the files it can't parse. Before that,
+  `config()` would raise an exception from `configparser` if it found a
+  `tox.ini` or `setup.cfg` with a duplicated option, or a
+  `UnicodeDecodeError` if the `.env` was not a text file.
+- `AbstractCast` accepts the type returned by the cast between brackets:
+  `class Percentage(AbstractCast[float])`. This also fixes the type that
+  PyCharm infers for `config.base64`, `Base64("utf-8")` and
+  `config.option(...)`.
 - Add support for Python 3.15.
 - Compare prettyconf to pydantic-settings in the FAQ.
 - Update the action that publishes to PyPI to 1.14.3 and `urllib3` in the
-  lock file to 2.8.0, closing three security alerts. Neither is part of what
-  `pip install prettyconf` brings: the first runs in the release workflow
-  and the second is only pinned in the lock file used for development.
+  lock file to 2.8.0 to fix three security alerts. We only use them to
+  develop and release the project, so `pip install prettyconf` doesn't
+  install any of them.
 
 ### Deprecations
 
-- Passing anything that is not an `AbstractCast` instance as a cast emits a
-  `DeprecationWarning`, and will stop working in the next major release.
-  That covers the native types (`cast=int`, `cast=bool`, `cast=list`),
-  plain functions and lambdas. The native types were never reliable casts:
-  `bool("false")` is `True` and `list("a,b")` splits the string into
-  characters. Use the `config.*` casts, or inherit from `AbstractCast` to
-  write your own.
+- `config()` emits a `DeprecationWarning` if you pass a cast that is not an
+  instance of `AbstractCast`, like the native types (`cast=int`,
+  `cast=bool`, `cast=list`), plain functions and lambdas. They will stop
+  working in the next major release. Native types don't work well as casts
+  because `bool("false")` returns `True` and `list("a,b")` splits the string
+  into characters. Use the `config.*` casts, or inherit from `AbstractCast`
+  to write your own.
 
 ## 3.0.1
 

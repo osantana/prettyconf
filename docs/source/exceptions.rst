@@ -15,42 +15,43 @@ catch anything the library throws:
     except ConfigurationError:
         DEBUG = False
 
-The error message of a cast does not include the value that was rejected. The
-value may be a password or a private key, and exceptions get logged. The
-message has the name of the configuration and the reason it is invalid:
+When a cast rejects a value, the error message doesn't include it, because it may
+be a password or a private key and exceptions usually end up in the logs. You
+will only see the name of the configuration and the reason for the error:
 
 .. code-block:: text
 
     prettyconf.exceptions.InvalidConfigurationError: Configuration 'API_KEY' is
     invalid: Value is not a valid base64 encoded file
 
-Do the same in your own casts: raise ``InvalidConfigurationError`` with the
-reason and leave the value out. ``prettyconf`` adds the variable name.
+Do the same if you write your own casts. Raise ``InvalidConfigurationError`` with
+the reason, without the value, and ``prettyconf`` will add the name of the
+variable.
 
 The hierarchy is:
 
 * ``ConfigurationError``
 
-  * ``InvalidConfigurationError`` - a value could not be converted by a cast.
-  * ``InvalidPathError`` - a :py:class:`RecursiveSearch<prettyconf.loaders.RecursiveSearch>`
-    was given a ``starting_path`` that is not inside its ``root_path``.
-  * ``UnknownConfigurationError`` - no loader had the requested variable and no
-    ``default`` was given.
-  * ``SourceNotFoundError`` - raised by a source when the place it reads from
-    does not exist. The loader is skipped, so this error does not reach your
-    code. See :ref:`writing-loaders`.
-  * ``InvalidConfigurationFileError`` - a configuration file was found but could
-    not be read.
+  * ``InvalidConfigurationError`` - a cast could not convert the value.
+  * ``InvalidPathError`` - you created a
+    :py:class:`RecursiveSearch<prettyconf.loaders.RecursiveSearch>` with a
+    ``starting_path`` that is not inside its ``root_path``.
+  * ``UnknownConfigurationError`` - ``prettyconf`` could not find the variable in
+    any loader and you didn't pass a ``default``.
+  * ``SourceNotFoundError`` - the place a source reads from does not exist.
+    ``prettyconf`` handles it by skipping the loader, so you only need this
+    exception to write your own source. See :ref:`writing-loaders`.
+  * ``InvalidConfigurationFileError`` - ``prettyconf`` found a configuration file
+    but could not read it.
 
-    * ``MissingSettingsSectionError`` - an ``.ini``/``.cfg`` file has no
-      ``[settings]`` section.
+    * ``MissingSettingsSectionError`` - ``prettyconf`` could not find the
+      ``[settings]`` section in an ``.ini``/``.cfg`` file.
 
 .. versionchanged:: 3.0.0
-    These exceptions were renamed to carry the ``Error`` suffix. The old names
+    These exceptions were renamed and now have an ``Error`` suffix. The old names
     (``ConfigurationException``, ``InvalidConfiguration``, ``InvalidPath``,
     ``UnknownConfiguration``, ``InvalidConfigurationFile`` and
-    ``MissingSettingsSection``) became aliases that emitted a
-    ``DeprecationWarning``.
+    ``MissingSettingsSection``) were deprecated.
 
 .. versionchanged:: 4.0.0
-    The old names were removed. Import the names with the ``Error`` suffix.
+    The old names were removed. Use the ones with the ``Error`` suffix.

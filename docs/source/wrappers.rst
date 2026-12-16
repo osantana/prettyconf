@@ -1,8 +1,8 @@
 Wrappers
 --------
 
-You can pass a ``wrapper`` to ``config()``. It is called with the value that
-the cast returned, and ``config()`` returns whatever the wrapper returns:
+You can pass a ``wrapper`` to ``config()``. ``prettyconf`` calls it with the value
+returned by the cast, and ``config()`` returns the result:
 
 .. code-block:: python
 
@@ -11,8 +11,8 @@ the cast returned, and ``config()`` returns whatever the wrapper returns:
     value = config("NAME", cast=some_cast, wrapper=some_wrapper)
     # the same as some_wrapper(some_cast(raw_value))
 
-If the variable is not set and you gave a ``default``, the default goes through
-the cast and the wrapper too.
+If the variable is not set and you passed a ``default``, ``prettyconf`` also calls
+the cast and the wrapper with it.
 
 
 .. _secret:
@@ -20,13 +20,10 @@ the cast and the wrapper too.
 Keeping secrets out of logs
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-A setting read with ``config()`` is a plain value. If it is a password or an API
-key and some code prints it or writes it to a log, anyone who can read that
-output can read the secret.
-
-Use the ``config.secret`` wrapper for these settings. It returns a
-``SecretValue``, which prints as ``***``. To get the real value you call
-``reveal()``:
+It is easy to leak a password or an API key by accident when you print your
+settings or write them to a log. To avoid that, use the ``config.secret`` wrapper
+for these settings. It returns a ``SecretValue``, which is printed as ``***``, and
+you need to call ``reveal()`` to get the real value:
 
 .. code-block:: python
 
@@ -42,17 +39,17 @@ Use the ``config.secret`` wrapper for these settings. It returns a
     PIN.reveal()              # an int
     CREDENTIALS.reveal()      # bytes
 
-A ``SecretValue`` is not a string, and code that expects one fails:
-``json.dumps`` and string concatenation raise ``TypeError``, and comparing it
-with a plain value is always ``False``. Libraries will not accept it either, so
-call ``reveal()`` where you pass the secret on:
+You can't use a ``SecretValue`` as if it were a string. Python raises ``TypeError``
+if you pass it to ``json.dumps`` or concatenate it with a string, and you always
+get ``False`` if you compare it with a plain value. If you need to pass the secret
+to a library, call ``reveal()``:
 
 .. code-block:: python
 
     server.login(EMAIL_USER, EMAIL_PASSWORD.reveal())    # smtplib
 
-Type checkers keep the type of the value: ``PIN`` above is a
-``SecretValue[int]`` and ``PIN.reveal()`` is an ``int``.
+Type checkers know the type of the value inside it. In the example above, ``PIN``
+is a ``SecretValue[int]`` and ``PIN.reveal()`` returns an ``int``.
 
 
 Writing a wrapper

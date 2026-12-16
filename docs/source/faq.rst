@@ -96,16 +96,16 @@ environment being just one of them.
 How does prettyconf compare to pydantic-settings_?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-pydantic-settings_ declares the settings as a class. Each setting is an
-attribute with a type annotation, and pydantic_ reads and validates all of them
-when the class is instantiated. If two settings are wrong, the error lists the
-two.
+With pydantic-settings_ you declare your settings in a class, using attributes
+with type annotations. When you create an instance of this class, pydantic_ reads
+and validates all the settings at once. If two of them are wrong, you will see
+both in the same error.
 
-prettyconf reads one setting per ``config()`` call, at the line where you call
-it. There is no class to declare, so a Django ``settings.py`` or a module of
-constants stays written the way it already is. The price is in the errors: a
-wrong setting raises when its line runs, and you only find the next wrong one
-after fixing the first.
+With prettyconf you call ``config()`` for each setting and get its value right
+away. You don't need to declare a class, so it is easy to use in a Django
+``settings.py`` or in any module with constants. The disadvantage is that
+``config()`` raises an exception for the first wrong setting, and you only find
+out about the next one after fixing it.
 
 +----------------+----------------------------------+-------------------------------------+
 |                | prettyconf                       | pydantic-settings                   |
@@ -132,18 +132,18 @@ after fixing the first.
 |                |                                  | typing-inspection                   |
 +----------------+----------------------------------+-------------------------------------+
 
-The two read environment variables, ``.env``, JSON and TOML files, a directory
-with one file per secret, command line arguments and AWS Secrets Manager.
-pydantic-settings also reads YAML files and the secret managers of Azure and
-Google Cloud. prettyconf also reads ``.ini`` files and the AWS Parameter Store,
-and you write a source for anything else, see :ref:`writing-loaders`.
+Both libraries can read environment variables, ``.env``, JSON and TOML files,
+directories with one file per secret, command line arguments and AWS Secrets
+Manager. pydantic-settings also supports YAML files and the secret managers of
+Azure and Google Cloud, while prettyconf supports ``.ini`` files and the AWS
+Parameter Store. If you need to read your settings from somewhere else, you can
+write your own source for prettyconf. See :ref:`writing-loaders`.
 
-The dependencies weigh differently in each project. pydantic has a compiled
-core, and prettyconf is plain Python with nothing to install besides itself. If
-your project already uses pydantic, as every FastAPI_ project does,
-pydantic-settings costs you nothing new and gives you the settings as one
-validated object. If it does not, prettyconf gets you typed settings and
-secrets without bringing pydantic in.
+If your project already uses pydantic, like every FastAPI_ project does,
+pydantic-settings is a good choice because you will have most of its dependencies
+installed and will get all your settings in a single validated object. If you
+don't use pydantic, prettyconf gives you typed settings and a wrapper to keep
+secrets out of your logs without installing any other package.
 
 .. _`pydantic-settings`: https://docs.pydantic.dev/latest/concepts/pydantic_settings/
 .. _`pydantic`: https://docs.pydantic.dev/

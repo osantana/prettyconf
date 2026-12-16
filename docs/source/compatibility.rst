@@ -3,45 +3,43 @@
 Compatibility
 -------------
 
-4.0 is the last release of ``prettyconf`` that breaks compatibility. Code that
-works with 4.0 keeps working with the releases that come after it, and there is
-no plan for a 5.0. This page says what that promise covers.
+Version 4.0 was the last release of ``prettyconf`` with breaking changes. If your
+code works with 4.0, it will keep working with the next releases, and there are
+no plans for a 5.0. This page explains what you can rely on.
 
 What is public
 ~~~~~~~~~~~~~~
 
-The promise covers what this documentation describes: ``config`` and
-``Configuration``, and the casts, wrappers, loaders, sources, formats and
-exceptions shown in these pages, with the arguments they are shown with. Their
-names, their arguments, their defaults and the type of what they return do not
-change.
+Everything described in this documentation is public: ``config``,
+``Configuration``, and all the casts, wrappers, loaders, sources, formats and
+exceptions, with the arguments documented here. Their names, arguments, default
+values and return types will not change.
 
-The rest can change in any release:
+Anything else can change in any release. That includes:
 
-* ``prettyconf.parsers``, which holds the parser of ``.env`` files
-* names that start with an underscore
-* names these pages do not mention, such as ``MAGIC_FRAME_DEPTH`` and
-  ``RecursiveSearch.get_filenames``
-* the text of an error message and what ``repr`` returns
+* ``prettyconf.parsers``, the module with the parser of ``.env`` files
+* names starting with an underscore
+* names that are not mentioned in this documentation, such as
+  ``MAGIC_FRAME_DEPTH`` and ``RecursiveSearch.get_filenames``
+* error messages and the output of ``repr()``
 
-Catch an exception by its class, see :doc:`exceptions`, and do not compare its
-message.
+If you need to handle an error, catch the exception by its class (see
+:doc:`exceptions`) instead of checking the message.
 
-Type annotations can get more precise in a minor release. ``config.json`` used
-to tell a type checker nothing, and ``config.json[dict]`` now tells it the
-value is a ``dict``. A change like that can make a type checker report code it
-used to accept, while the code runs as before.
+Type annotations can become more precise in a minor release. When that happens,
+your type checker may complain about code that it used to accept, but the code
+will run as before.
 
 Deprecations
 ~~~~~~~~~~~~
 
-A name that gets a replacement keeps working. It emits a ``DeprecationWarning``
-that says what to use, and it is not removed. Until 4.0 a deprecated name was
-removed in the next major release, which is how 4.0 removed the ones listed in
-the :doc:`changelog`.
+When something gets a new name, the old one keeps working and emits a
+``DeprecationWarning`` that tells you what to use instead. We used to remove
+deprecated names in the next major release, and you can find the ones we removed
+in 4.0 in the :doc:`changelog`. From now on we will keep them.
 
-Python hides these warnings outside of tests. To find the deprecated names your
-settings use, run them with the warnings turned into errors:
+Python hides most of these warnings by default. To find the deprecated names that
+your project uses, run it with the warnings turned into errors:
 
 .. code-block:: sh
 
@@ -50,35 +48,36 @@ settings use, run them with the warnings turned into errors:
 Upgrading to 4.0
 ~~~~~~~~~~~~~~~~
 
-What 4.0 removes or changes was announced by a ``DeprecationWarning`` in 3.x,
-apart from the end of support for Python 3.10, 3.11 and 3.12. So the upgrade
-has two steps:
+The last 3.x release emits a ``DeprecationWarning`` for almost everything that we
+removed or changed in 4.0, so you can fix your code before upgrading. The only
+exception is the support for Python 3.10, 3.11 and 3.12, which we dropped without
+a warning.
 
-#. Install the last 3.x release, with ``pip install "prettyconf<4"``. Run your
-   settings and your tests with the warnings turned into errors, as shown
-   above, and fix what is reported.
-#. Install 4.0, on Python 3.13 or newer.
+#. Install the last 3.x release with ``pip install "prettyconf<4"``.
+#. Run your project and its tests with the warnings turned into errors, as shown
+   above, and fix the errors you get.
+#. Install 4.0, using Python 3.13 or newer.
 
-The :doc:`changelog` lists each change of 4.0 with what to use in its place.
+The :doc:`changelog` lists all the changes in 4.0 and how to update your code.
 
 Fixes that change behaviour
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Sometimes the code does what the documentation says it does not, or hides an
-error. Fixing that changes what a working application sees, so the fix is
-listed under "Backward incompatible changes" in the :doc:`changelog`, with what
-to do about it. It comes in a minor release.
+Sometimes a bug fix can affect an application that was working, for example when
+prettyconf was hiding an error or did something different from what is documented.
+We release these fixes in a minor version and list them as "Backward incompatible
+changes" in the :doc:`changelog`, with instructions to update your code.
 
-3.1.0 has an example. ``IniFile`` used to skip a file it could not parse, and
-the application started with the ``default`` of every setting. It now raises
-``InvalidConfigurationFileError``.
+That was the case of ``IniFile`` in 3.1.0. It used to skip files that it could not
+parse, and the application would start with the ``default`` of every setting. Now
+it raises an ``InvalidConfigurationFileError`` exception.
 
 Python versions
 ~~~~~~~~~~~~~~~
 
-4.0 supports Python 3.13 and newer. From here on, support for a Python version
-ends in a minor release, after that version reaches its end of life.
+``prettyconf`` 4.0 requires Python 3.13 or newer. From now on, we will only drop
+support for a Python version after it reaches its end of life, and we can do that
+in a minor release.
 
-That does not break an installation. ``pip`` and ``uv`` read the Python
-versions each release supports, and keep installing the last release that
-supports the Python you run.
+If you are using an older Python version, ``pip`` and ``uv`` will install the last
+``prettyconf`` release that supports it.

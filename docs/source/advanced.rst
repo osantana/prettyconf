@@ -125,15 +125,16 @@ env variables.
 Writing your own loader
 +++++++++++++++++++++++
 
-A loader is made of two parts. A *source* knows where the configuration lives
-and how to fetch it. A *format* turns what the source fetched into names and
-values. ``Loader`` joins one of each, translates the names with ``var_format``
-and reads the source only once.
+You can create a loader by combining two parts: a *source*, which knows where the
+configuration lives and how to fetch it, and a *format*, which turns the fetched
+content into names and values. The ``Loader`` class puts one of each together.
+It also applies ``var_format`` to the names and, by default, reads the source
+only once.
 
-The loaders that come with prettyconf are built this way. ``EnvFile`` is a
-``FileSource`` with an ``EnvFormat``, and ``Environment`` is an
-``EnvironmentSource`` with a ``KeyValueFormat``, the format for sources that
-already give names and values.
+Most of the loaders that come with prettyconf are built this way. For example,
+``EnvFile`` is a ``FileSource`` with an ``EnvFormat``, and ``Environment`` is an
+``EnvironmentSource`` with a ``KeyValueFormat``, which is the format to use when
+the source already returns names and values.
 
 ================================================= ==========================================
 ``prettyconf.sources``                            reads
@@ -149,7 +150,7 @@ already give names and values.
 ======================== ====================================================
 ``prettyconf.formats``   parses
 ======================== ====================================================
-``KeyValueFormat()``     nothing, the content already is names and values
+``KeyValueFormat()``     names and values, used as they are
 ``EnvFormat()``          the text of a ``.env`` file
 ``IniFormat(section)``   one section of an ``.ini`` file
 ``JsonFormat()``         a JSON object
@@ -159,9 +160,10 @@ already give names and values.
 Secrets mounted as files
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
-Docker and Kubernetes hand secrets to a container as a directory with one file
-per secret, where the name of the file is the name of the secret and its
-content is the value. ``DirectorySource`` reads that directory:
+Docker and Kubernetes can mount secrets in a container as a directory with one
+file per secret. The name of the file is the name of the secret, and its content
+is the value. Use ``DirectorySource`` to read settings from a directory like
+that:
 
 .. code-block:: python
 
@@ -175,20 +177,21 @@ content is the value. ``DirectorySource`` reads that directory:
 
     DB_PASSWORD = config("DB_PASSWORD", wrapper=config.secret)  # reads /run/secrets/db_password
 
-Each file is read when its setting is asked for, so a secret that was rotated
-is seen on the next lookup and a file that is not text only fails for the
-setting that names it. The line break at the end of the file is dropped. Files
-whose name starts with a dot and subdirectories are not settings. When the
-directory does not exist, on your machine for example, the loader is skipped.
+``DirectorySource`` only reads a file when you ask for its setting. If someone
+rotates a secret, you get the new value on the next lookup, and if one of the
+files isn't a text file, you only get an error when you ask for that setting. It
+removes the line breaks at the end of each file, and ignores subdirectories and
+files with names starting with a dot. If the directory doesn't exist, as usually
+happens on a development machine, prettyconf skips the loader.
 
 .. _secrets-manager:
 
 Secrets in AWS Secrets Manager
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-``SecretsManagerSource`` reads one secret, by its name or ARN. Secrets Manager
-usually keeps a JSON object with several settings in a secret, so it goes with
-``JsonFormat``:
+``SecretsManagerSource`` gets a secret from AWS Secrets Manager by its name or
+ARN. It is common to store several settings in the same secret as a JSON object,
+so most of the time you will use it with ``JsonFormat``:
 
 .. code-block:: python
 
@@ -201,9 +204,10 @@ usually keeps a JSON object with several settings in a secret, so it goes with
 
     DATABASE_URL = config("DATABASE_URL", wrapper=config.secret)
 
-It needs ``boto3``, which comes with ``pip install prettyconf[aws]``. ``boto3``
-finds the region and the credentials where it always does. To choose them,
-write a function that returns the client:
+This source depends on ``boto3``, so you need to install ``prettyconf`` with the
+optional feature ``aws`` (``pip install prettyconf[aws]``). By default it uses
+the region and the credentials that ``boto3`` finds in your environment. If you
+need a different configuration, pass a function that returns the client:
 
 .. code-block:: python
 
@@ -216,19 +220,23 @@ write a function that returns the client:
 
     secrets = Loader(SecretsManagerSource("prod/app", get_client), JsonFormat())
 
-A secret that does not exist is an error, and so is a rejected credential: what
-``boto3`` raised reaches the code that called ``config()``. Where there is no
-access to AWS, on your machine for example, leave the loader out of
-``config.loaders``. A binary secret is read as UTF-8 text, and one that is not
-text raises ``InvalidConfigurationFileError``.
+If the secret doesn't exist, or if your credentials don't have access to it,
+``config()`` raises the exception it got from ``boto3``. If prettyconf skipped the
+loader in these cases, your application would start with the default values and
+you wouldn't notice a typo in the name of the secret. If you also run your code
+without access to AWS, on a development machine for example, don't include this
+loader in ``config.loaders`` there.
+
+``SecretsManagerSource`` decodes binary secrets as UTF-8, and ``config()`` raises
+an ``InvalidConfigurationFileError`` exception if it can't decode them.
 
 .. versionadded:: 4.1.0
 
 Settings in a TOML file
 ~~~~~~~~~~~~~~~~~~~~~~~
 
-``TomlFormat`` reads a TOML document. Give it the name of a table to read the
-settings from there, with dots for a table inside another:
+Use ``TomlFormat`` to read settings from a TOML file. If they are inside a
+table, pass the name of this table, with dots for nested tables:
 
 .. code-block:: python
 
@@ -242,18 +250,18 @@ settings from there, with dots for a table inside another:
     DEBUG = config("debug", default=False, cast=config.boolean)
     HOSTS = config("hosts", default=[])
 
-TOML values have types, and so do the ones of ``JsonFormat``. The casts take
-them as they take text: a number goes through ``config.int``, a boolean
-through ``config.boolean``, and an array through ``config.list``, which applies
-the cast between its brackets to each element.
+Unlike environment variables, which are always text, TOML and JSON values already
+have a type. You can still use casts with them: ``config.int`` accepts numbers,
+``config.boolean`` accepts booleans, and ``config.list`` accepts arrays and
+applies the cast between brackets to each element.
 
 Reading a source again
 ~~~~~~~~~~~~~~~~~~~~~~
 
-A loader reads its source once and keeps what it read. For a source whose
-values change while the application runs, a vault that rotates credentials for
-example, give the loader a ``ttl``. After that time the next lookup reads the
-source again:
+By default, a loader reads its source once and keeps the values in memory. If
+these values can change while your application is running, like credentials that
+are rotated by a vault, pass a ``ttl`` to the loader. Once this time has passed,
+the next lookup will read the source again:
 
 .. code-block:: python
 
@@ -261,16 +269,16 @@ source again:
 
     vault = Loader(SecretsManagerSource("prod/app"), JsonFormat(), ttl=datetime.timedelta(minutes=5))
 
-This only matters for code that calls ``config()`` while the application runs.
-A setting read once at import time keeps the value it got. When the source
-fails during one of these readings, the error reaches the ``config()`` call
-that caused it.
+This only makes a difference if you call ``config()`` while the application is
+running. If you store the value in a constant of your settings module, Python sets
+it when it imports the module and the loader can't update it later. If the source
+fails when the loader tries to read it again, ``config()`` raises the exception.
 
 Writing a format or a source
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-To read a file in a format prettyconf does not have, write the format. This one
-reads YAML:
+If prettyconf doesn't support the file format you use, you can write your own.
+For example, say you want to read YAML files:
 
 .. code-block:: python
 
@@ -292,9 +300,9 @@ reads YAML:
 
     config.loaders = [Loader(FileSource("config.yml"), YamlFormat())]
 
-To read from a place prettyconf does not know, write the source. This one
-fetches a secret from Google Cloud Secret Manager. The secret is a JSON object
-with several settings, so ``JsonFormat`` does the rest:
+You can also write a source to get your settings from somewhere else. The example
+below reads a secret from Google Cloud Secret Manager. Since this secret is a
+JSON object with several settings, we can reuse ``JsonFormat``:
 
 .. code-block:: python
 
@@ -323,25 +331,33 @@ with several settings, so ``JsonFormat`` does the rest:
 
     DATABASE_URL = config("DATABASE_URL", wrapper=config.secret)
 
-The type between the brackets is what the source reads and what the format
-parses: ``AbstractSource[str]`` goes with ``AbstractFormat[str]``. A type
-checker reports a ``FileSource`` joined with a ``KeyValueFormat``.
+The type between brackets is the type of the content that the source returns and
+the format receives, so an ``AbstractSource[str]`` must be used with an
+``AbstractFormat[str]``. Type checkers use it to find wrong combinations, like a
+``FileSource`` with a ``KeyValueFormat``.
 
-Errors follow one rule. When the place a source reads from does not exist and
-that is a normal situation, like an optional file, the source raises
-``SourceNotFoundError`` and the loader is skipped. Any other exception, a
-rejected credential for example, reaches the code that called ``config()``,
-apart from ``KeyError``, which means that the loader does not have the setting.
-Do not let one out of ``read``, or the source is skipped without a word. A
-format raises ``InvalidConfigurationFileError`` for content it cannot parse,
-and the loader adds the name of the source to the message.
+Some exceptions have a special meaning when you write a source or a format:
+
+* ``SourceNotFoundError`` - raise it in the source when the place it reads from
+  doesn't exist but that isn't a problem, like an optional file. prettyconf will
+  skip the loader.
+* ``InvalidConfigurationFileError`` - raise it in the format when the content
+  can't be parsed. The loader adds the name of the source to the message.
+* ``KeyError`` - be careful with this one in the ``read()`` method. If your code
+  raises it by accident, prettyconf will think that the loader doesn't have the
+  setting and will try the next one, hiding the error from you.
+
+prettyconf doesn't handle any other exception. If a client library raises one
+because your credentials are wrong, for example, you will get it when you call
+``config()``.
 
 .. versionadded:: 3.1.0
 
-When a source and a format do not describe what you need, extend
+If a source and a format are not enough for what you need, you can extend
 :py:class:`AbstractConfigurationLoader<prettyconf.loaders.AbstractConfigurationLoader>`.
-Raise ``KeyError`` from ``__getitem__`` when the loader does not have the
-setting. That is how prettyconf knows it has to keep looking down the chain.
+It is important to raise a ``KeyError`` exception from ``__getitem__`` when the
+loader doesn't have the setting, so prettyconf knows that it has to keep looking
+down the loaders chain.
 
 .. autoclass:: prettyconf.loaders.AbstractConfigurationLoader
 
