@@ -6,7 +6,7 @@ Loaders are in charge of loading configuration from various sources, like
 that prettyconf checks one by one for a given configuration variable.
 
 Prettyconf comes with some loaders already included in ``prettyconf.loaders``.
-Each one joins a source with a format, and you can join your own. See
+You can also create your own loaders by combining a source and a format. See
 :ref:`writing-loaders`.
 
 .. seealso::
@@ -41,8 +41,9 @@ EnvFile
 .. autoclass:: prettyconf.loaders.EnvFile
 
 The ``EnvFile`` loader gets configuration from ``.env`` file. If the file
-doesn't exist, this loader will be skipped without raising any errors. A file
-that exists and is not text raises ``InvalidConfigurationFileError``.
+doesn't exist, this loader will be skipped without raising any errors. If it
+exists but isn't a text file, the loader raises an
+``InvalidConfigurationFileError`` exception.
 
 .. code-block:: text
 
@@ -78,9 +79,10 @@ The file syntax follows the same rules a shell would apply:
     ``PASSWORD=abc#123`` were truncated at the ``#``.
 
 .. versionchanged:: 4.0.0
-    The ``configs`` attribute, the dict with what the loader read, was removed
-    after being deprecated in 3.2.0. Read the values through the loader, and to
-    give a loader values of your own write a source, see :ref:`writing-loaders`.
+    The ``configs`` attribute, a dict with the content of the file, was deprecated
+    in 3.2.0 and is now removed. Get the values from the loader instead. If you
+    used this attribute to change the values, write a source to provide them. See
+    :ref:`writing-loaders`.
 
 .. note::
     You might want to use dump-env_, a utility to create ``.env`` files.
@@ -97,24 +99,24 @@ IniFile
 The ``IniFile`` loader gets configuration from ``.ini`` or ``.cfg`` files. If
 the file doesn't exist, this loader will be skipped without raising any errors.
 
+If the file exists but has a syntax error, the loader raises an
+``InvalidConfigurationFileError`` exception. If the ``[settings]`` section is
+missing, it raises ``MissingSettingsSectionError``. Since you chose this file
+explicitly, ``prettyconf`` doesn't hide the problem by trying the next loader.
+
 Python's ``configparser`` reads these files and gives ``%`` a special meaning,
 so write ``%%`` when a value has a percent sign. With ``password = 50%off``,
 ``config("password")`` raises ``InvalidConfigurationFileError``, and with
 ``password = 50%%off`` it returns ``50%off``.
 
-A file that exists and cannot be used is an error. A syntax error raises
-``InvalidConfigurationFileError``, and a file without the ``[settings]`` section
-raises ``MissingSettingsSectionError``. You asked for that file by name, so
-looking for the setting somewhere else would hide the mistake.
-
 .. versionchanged:: 3.1.0
-    These files used to be skipped in silence, and the lookup went on to the
-    next loader or to the ``default``.
+    ``prettyconf`` used to skip files with these problems without raising any
+    errors, and would try the next loader or use the ``default``.
 
 .. versionchanged:: 4.0.0
-    The ``parser`` attribute, the ``ConfigParser`` that reads the file, was
-    removed after being deprecated in 3.2.0. The parser belongs to the format
-    of the loader, so use ``content_format.parser`` instead.
+    The ``parser`` attribute, with the ``ConfigParser`` used to read the file, was
+    deprecated in 3.2.0 and is now removed. Use ``content_format.parser``
+    instead.
 
 
 CommandLine
@@ -152,8 +154,8 @@ argparse parser's values to a dict that ignores
 :py:const:`NOT_SET<prettyconf.loaders.NOT_SET>` values.
 
 .. versionchanged:: 4.0.0
-    The ``configs`` attribute, the dict with the parsed arguments, was removed
-    after being deprecated in 3.2.0. Read the values through the loader.
+    The ``configs`` attribute, a dict with the parsed arguments, was deprecated in
+    3.2.0 and is now removed. Get the values from the loader instead.
 
 
 .. _argparse: https://docs.python.org/3/library/argparse.html
@@ -169,9 +171,11 @@ the :py:class:`EnvFile<prettyconf.loaders.EnvFile>` and
 :py:class:`IniFile<prettyconf.loaders.IniFile>` loaders respectively. It will
 start at the ``starting_path`` directory to look for configuration files.
 
-The search finds files by their extension, so it runs into files that belong to
-other tools, like ``tox.ini`` or ``setup.cfg``. It skips any file that does not
-parse or has no ``[settings]`` section, unlike a loader you list by name.
+Since the search looks for files by their extension, it may find files that belong
+to other tools, like ``tox.ini`` or ``setup.cfg``. That's why this loader skips
+files that can't be parsed or don't have a ``[settings]`` section, while
+:py:class:`IniFile<prettyconf.loaders.IniFile>` raises an exception when you use
+it directly.
 
 .. warning::
     It is important to note that this loader uses the glob module internally to
@@ -257,14 +261,14 @@ AwsParameterStore
 .. autoclass:: prettyconf.loaders.AwsParameterStore
 
 The ``AwsParameterStore`` loader gets configuration from the AWS Parameter Store,
-part of AWS Systems Manager. If the parameter store cannot be reached, because
-of connectivity, unavailability or access permissions, the error ``boto3``
-raised reaches your code.
+part of AWS Systems Manager. If ``boto3`` can't reach the parameter store, because
+of connectivity, unavailability or access permissions, ``config()`` raises the
+exception it got from ``boto3``.
 The loader respects parameter hierarchies, performing non-recursive discoveries.
 The loader accepts AWS access secrets and region when instantiated, otherwise, it
-will use system-wide defaults (if available). Without ``region_name`` the
-region is the one ``boto3`` finds in ``AWS_DEFAULT_REGION`` or in the AWS
-configuration files, and ``boto3`` raises ``NoRegionError`` when there is none.
+will use system-wide defaults (if available). If you don't pass ``region_name``,
+``boto3`` gets the region from the ``AWS_DEFAULT_REGION`` variable or from the AWS
+configuration files, and raises ``NoRegionError`` if it can't find one.
 The AWS parameter store supports three parameter types: ``String``, ``StringList`` 
 and ``SecureString``. All types are read as strings, however, decryption of 
 ``SecureStrings`` is not handled by the loader.
@@ -278,15 +282,40 @@ and ``SecureString``. All types are read as strings, however, decryption of
     config.loaders = [AwsParameterStore(path='/api')]
     config('debug')  # will look for a parameter named "/api/debug" in the store
 
+If you store your settings in AWS Secrets Manager, see :ref:`secrets-manager`.
+
 .. versionchanged:: 3.1.0
-    The loader used to be skipped when the parameter store could not be
-    reached. With wrong credentials the application started with the
-    ``default`` of every setting and nothing reported it. If you run the same
-    code where there is no access to AWS, on your machine for example, leave
-    the loader out of ``config.loaders`` there.
+    ``prettyconf`` used to skip this loader if it couldn't reach the parameter
+    store, so an application with the wrong credentials would start with the ``default``
+    of every setting and you wouldn't see any errors. If you also run your code
+    without access to AWS, on a development machine for example, don't include
+    this loader in ``config.loaders`` there.
 
 .. versionchanged:: 4.0.0
-    Without ``region_name`` the loader used ``us-east-1``, whatever
-    ``AWS_DEFAULT_REGION`` and the AWS configuration files said. Leaving it out
-    emitted a ``DeprecationWarning`` since 3.3.0. Pass
-    ``region_name='us-east-1'`` to keep reading from that region.
+    The default region used to be ``us-east-1``, even if you had another one in
+    ``AWS_DEFAULT_REGION`` or in the AWS configuration files. This default was
+    deprecated in 3.3.0. If you need this region, pass
+    ``region_name='us-east-1'``.
+
+
+SecretLoader
+++++++++++++
+
+The ``SecretLoader`` loader gets configuration from a secret stored in AWS Secrets
+Manager, Google Secret Manager or Azure Key Vault. The secret must have a JSON
+object with your settings, unless you choose another format.
+
+.. code-block:: python
+
+    from prettyconf import config
+    from prettyconf.loaders import SecretLoader
+    from prettyconf.secrets.google import GoogleSecret
+
+
+    secret = GoogleSecret('projects/my-project/secrets/app/versions/latest')
+    config.loaders = [SecretLoader(secret)]
+    config('DEBUG')  # will look for a "DEBUG" key in the JSON object
+
+See :ref:`secrets-manager` for the other providers and their options.
+
+.. versionadded:: 4.1.0

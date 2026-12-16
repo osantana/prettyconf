@@ -2,7 +2,6 @@ import importlib
 import sys
 from unittest import mock
 
-import boto3
 import pytest
 from botocore.exceptions import BotoCoreError, NoRegionError
 
@@ -62,16 +61,6 @@ def test_create_loader_boto_not_installed(boto_not_installed):
 def client_region(loader):
     client = loader.source.get_client()
     return client.meta.region_name
-
-
-@pytest.fixture
-def aws_not_configured(monkeypatch, tmp_path):
-    for name in ('AWS_DEFAULT_REGION', 'AWS_PROFILE'):
-        monkeypatch.delenv(name, raising=False)
-
-    monkeypatch.setenv('AWS_CONFIG_FILE', str(tmp_path / 'config'))
-    monkeypatch.setenv('AWS_SHARED_CREDENTIALS_FILE', str(tmp_path / 'credentials'))
-    monkeypatch.setattr(boto3, 'DEFAULT_SESSION', None)
 
 
 def test_region_is_left_to_boto3(aws_not_configured, monkeypatch):

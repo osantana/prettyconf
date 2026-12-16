@@ -11,7 +11,7 @@ from .factory import parser_factory
 
 collect_ignore = []
 if importlib.util.find_spec('botocore') is None:
-    collect_ignore.append('test_parameterstore.py')
+    collect_ignore.extend(['test_parameterstore.py', 'test_secrets_aws.py'])
 
 ENVFILE_CONTENT = """
 ENVFILE=Environment File Value
@@ -23,6 +23,19 @@ INIFILE_CONTENT = """
 INIFILE=INI File Value
 ENVFILE=Must be overrided
 """
+
+
+@pytest.fixture
+def aws_not_configured(monkeypatch, tmp_path):
+    boto3 = pytest.importorskip('boto3')
+
+    for name in ('AWS_DEFAULT_REGION', 'AWS_PROFILE'):
+        monkeypatch.delenv(name, raising=False)
+
+    monkeypatch.setenv('AWS_CONFIG_FILE', str(tmp_path / 'config'))
+    monkeypatch.setenv('AWS_SHARED_CREDENTIALS_FILE', str(tmp_path / 'credentials'))
+    monkeypatch.setenv('AWS_EC2_METADATA_DISABLED', 'true')
+    monkeypatch.setattr(boto3, 'DEFAULT_SESSION', None)
 
 
 @pytest.fixture

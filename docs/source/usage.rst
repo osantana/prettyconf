@@ -56,9 +56,8 @@ type from the ``cast`` you pass, so a type checker knows what each setting is:
     PORT = config("PORT", cast=config.int)                 # int
     WORKERS = config("WORKERS", config.int)                # int, cast given by position
 
-The return type of the cast is what you get back, so custom casts are inferred
-too. Without a ``cast``, the value comes back as ``str``, or as ``str | T`` when
-you pass a ``default`` of type ``T``.
+This also works with the casts you write. If you don't pass a ``cast``, the type
+is ``str``, or ``str | T`` if you pass a ``default`` of type ``T``.
 
 .. versionadded:: 3.0.0
 
@@ -80,14 +79,16 @@ adds it to every name:
     AUTH0_TOKEN = auth0("TOKEN", wrapper=config.secret)     # reads AUTH0_TOKEN
     AUTH0_RETRIES = auth0("RETRIES", default="3", cast=config.int)
 
-The prefix is used exactly as written, separator included, so ``config["AUTH0"]``
-would read ``AUTH0DOMAIN``. A namespace takes ``cast``, ``default`` and
-``wrapper`` like ``config`` itself, reads from the same loaders, and can be
-indexed again: ``config["AUTH0_"]["API_"]("TOKEN")`` reads ``AUTH0_API_TOKEN``.
-Error messages show the full name.
+Don't forget the separator at the end of the prefix, because ``prettyconf`` will
+not add it for you: ``config["AUTH0"]("DOMAIN")`` would read ``AUTH0DOMAIN``.
 
-A namespace keeps the loaders that ``config`` had when you created it. If you
-replace ``config.loaders``, create the namespace afterwards.
+A namespace accepts the same arguments as ``config()`` and uses the same loaders,
+and error messages show the full name of the variable. You can also create a
+namespace inside another one. For example, ``config["AUTH0_"]["API_"]("TOKEN")``
+reads ``AUTH0_API_TOKEN``.
+
+If you need to replace ``config.loaders``, do it before creating the namespace,
+because it keeps the loaders that ``config`` had at that moment.
 
 .. versionadded:: 3.1.0
 

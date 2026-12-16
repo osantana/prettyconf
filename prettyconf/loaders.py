@@ -11,7 +11,7 @@ except ImportError:
     boto3 = None  # ty: ignore[invalid-assignment]
 
 from .exceptions import InvalidConfigurationFileError, InvalidPathError, SourceNotFoundError
-from .formats import AbstractFormat, EnvFormat, IniFormat, KeyValueFormat
+from .formats import AbstractFormat, EnvFormat, IniFormat, JsonFormat, KeyValueFormat
 from .sources import NOT_SET as NOT_SET  # noqa: PLC0414 - re-exported, it has always been importable from here
 from .sources import AbstractSource, CommandLineSource, EnvironmentSource, FileSource, ParameterStoreSource, get_args
 from .sources import NotSet as NotSet  # noqa: PLC0414 - re-exported, it has always been importable from here
@@ -104,6 +104,18 @@ class Loader(AbstractConfigurationLoader):
             raise InvalidConfigurationFileError(
                 f"Invalid '%' in the value of {name!r} in {self.source}. Write '%%' for a literal '%'"
             ) from None
+
+
+class SecretLoader(Loader):
+    def __init__(
+        self,
+        source: AbstractSource[str],
+        content_format: AbstractFormat[str] | None = None,
+        var_format: Callable[[str], str] = str,
+        *,
+        ttl: datetime.timedelta = datetime.timedelta.max,
+    ):
+        super().__init__(source, content_format or JsonFormat(), var_format, ttl=ttl)
 
 
 class CommandLine(Loader):
