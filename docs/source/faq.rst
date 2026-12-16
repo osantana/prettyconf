@@ -133,10 +133,9 @@ out about the next one after fixing it.
 +----------------+----------------------------------+-------------------------------------+
 
 Both libraries can read environment variables, ``.env``, JSON and TOML files,
-directories with one file per secret, command line arguments and AWS Secrets
-Manager. pydantic-settings also supports YAML files and the secret managers of
-Azure and Google Cloud, while prettyconf supports ``.ini`` files and the AWS
-Parameter Store. If you need to read your settings from somewhere else, you can
+directories with one file per secret, command line arguments and the secret
+managers of AWS, Azure and Google Cloud. pydantic-settings also supports YAML
+files, while prettyconf supports ``.ini`` files and the AWS Parameter Store. If you need to read your settings from somewhere else, you can
 write your own source for prettyconf. See :ref:`writing-loaders`.
 
 If your project already uses pydantic, like every FastAPI_ project does,

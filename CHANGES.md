@@ -2,9 +2,12 @@
 
 ## 4.1.0
 
-- Add `SecretsManagerSource` to read settings from AWS Secrets Manager:
-  `Loader(SecretsManagerSource("prod/app"), JsonFormat())`. Like
-  `AwsParameterStore`, it requires the optional feature `aws`.
+- Add `SecretLoader` to read settings from AWS Secrets Manager, Google
+  Secret Manager and Azure Key Vault:
+  `SecretLoader(AwsSecret("prod/app"))`. Use `AwsSecret`, `GoogleSecret`
+  or `AzureSecret`, and install the optional feature `aws`, `google` or
+  `azure`. You can also give it a source of your own to read from another
+  provider.
 
 ## 4.0.1
 

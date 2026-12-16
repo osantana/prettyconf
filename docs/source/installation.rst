@@ -13,10 +13,13 @@ First you need to install ``prettyconf`` library:
 
     pip install prettyconf
 
-The ``AwsParameterStore`` loader and the ``SecretsManagerSource`` source depend on
-the ``boto3`` package. If you need one of them, install ``prettyconf`` with the
-optional feature ``aws``:
+To read settings from a cloud provider you also need its client library. Install
+``prettyconf`` with the optional feature of the provider you use:
 
 .. code-block:: sh
 
-    pip install prettyconf[aws]
+    pip install prettyconf[aws]     # AwsParameterStore and AwsSecret
+    pip install prettyconf[google]  # GoogleSecret
+    pip install prettyconf[azure]   # AzureSecret
+
+See :ref:`secrets-manager` to learn how to use them.

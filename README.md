@@ -19,11 +19,14 @@ Django, Flask, FastAPI or a plain command line script.
 pip install prettyconf
 ```
 
-The `AwsParameterStore` loader and the `SecretsManagerSource` source depend on
-`boto3`. Install the optional `aws` feature if you need one of them:
+`prettyconf` can also read settings from the AWS Parameter Store and from the
+secret managers of AWS, Google Cloud and Azure. Install the optional feature of
+the provider you use:
 
 ```sh
 pip install prettyconf[aws]
+pip install prettyconf[google]
+pip install prettyconf[azure]
 ```
 
 `prettyconf` requires Python 3.13 or newer.
@@ -77,4 +80,5 @@ page explains these rules.
 If your change affects the users of the library, add it to `CHANGES.md` under the
 version of the next release. The `make release` command creates a GitHub release
 with the content of that section, and then GitHub Actions publishes the package to
-PyPI. Use `make release-notes` to see this content before the release.
+PyPI. After updating the version in `pyproject.toml`, use `make release-notes` to
+see this content before the release.

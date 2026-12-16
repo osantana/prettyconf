@@ -144,7 +144,6 @@ the source already returns names and values.
 ``DirectorySource(path)``                         a directory with one file per setting
 ``CommandLineSource(parser)``                     the arguments of an ``argparse`` parser
 ``ParameterStoreSource(path, get_client)``        the AWS Parameter Store
-``SecretsManagerSource(secret_id, get_client)``   the text of a secret in AWS Secrets Manager
 ================================================= ==========================================
 
 ======================== ====================================================
@@ -186,28 +185,53 @@ happens on a development machine, prettyconf skips the loader.
 
 .. _secrets-manager:
 
-Secrets in AWS Secrets Manager
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Secrets in AWS, Google Cloud and Azure
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-``SecretsManagerSource`` gets a secret from AWS Secrets Manager by its name or
-ARN. It is common to store several settings in the same secret as a JSON object,
-so most of the time you will use it with ``JsonFormat``:
+Use ``SecretLoader`` to read settings from the secret manager of your cloud
+provider. The example below reads a secret from AWS Secrets Manager:
 
 .. code-block:: python
 
     from prettyconf import config
-    from prettyconf.formats import JsonFormat
-    from prettyconf.loaders import Environment, Loader
-    from prettyconf.sources import SecretsManagerSource
+    from prettyconf.loaders import Environment, SecretLoader
+    from prettyconf.secrets.aws import AwsSecret
 
-    config.loaders = [Environment(), Loader(SecretsManagerSource("prod/app"), JsonFormat())]
+    config.loaders = [Environment(), SecretLoader(AwsSecret("prod/app"))]
 
     DATABASE_URL = config("DATABASE_URL", wrapper=config.secret)
 
-This source depends on ``boto3``, so you need to install ``prettyconf`` with the
-optional feature ``aws`` (``pip install prettyconf[aws]``). By default it uses
-the region and the credentials that ``boto3`` finds in your environment. If you
-need a different configuration, pass a function that returns the client:
+There is one class for each provider. They depend on the client library of the
+provider, so you need to install ``prettyconf`` with the optional feature listed
+below:
+
+===================== ========================================== =======================
+provider              class                                      install
+===================== ========================================== =======================
+AWS Secrets Manager   ``prettyconf.secrets.aws.AwsSecret``       ``prettyconf[aws]``
+Google Secret Manager ``prettyconf.secrets.google.GoogleSecret`` ``prettyconf[google]``
+Azure Key Vault       ``prettyconf.secrets.azure.AzureSecret``   ``prettyconf[azure]``
+===================== ========================================== =======================
+
+Each provider identifies a secret in its own way:
+
+.. code-block:: python
+
+    AwsSecret("prod/app")  # the name or the ARN of the secret
+    GoogleSecret("projects/my-project/secrets/app/versions/latest")
+    AzureSecret("https://my-vault.vault.azure.net/secrets/app")
+
+If you copy the URL of a secret from the Azure portal, it comes with a version at
+the end and you will always get that version. Remove it to get the latest one.
+
+``SecretLoader`` expects a secret with several settings in a JSON object. If
+yours has another format, pass it as the second argument, like
+``SecretLoader(AwsSecret("prod/app"), EnvFormat())``. If you have one secret for
+each setting, ask your platform to mount them as files and use
+``DirectorySource``, as shown above.
+
+The client libraries look for the credentials in your environment. If you need a
+different configuration, pass a function that returns the client:
 
 .. code-block:: python
 
@@ -218,17 +242,18 @@ need a different configuration, pass a function that returns the client:
         return boto3.client("secretsmanager", region_name="eu-west-1")
 
 
-    secrets = Loader(SecretsManagerSource("prod/app", get_client), JsonFormat())
+    secrets = SecretLoader(AwsSecret("prod/app", get_client))
 
 If the secret doesn't exist, or if your credentials don't have access to it,
-``config()`` raises the exception it got from ``boto3``. If prettyconf skipped the
-loader in these cases, your application would start with the default values and
-you wouldn't notice a typo in the name of the secret. If you also run your code
-without access to AWS, on a development machine for example, don't include this
-loader in ``config.loaders`` there.
+``config()`` raises the exception it got from the client library. If prettyconf
+skipped the loader in these cases, your application would start with the default
+values and you wouldn't notice a typo in the name of the secret. If you also run
+your code without access to the provider, on a development machine for example,
+don't include this loader in ``config.loaders`` there.
 
-``SecretsManagerSource`` decodes binary secrets as UTF-8, and ``config()`` raises
-an ``InvalidConfigurationFileError`` exception if it can't decode them.
+AWS and Google Cloud can store secrets that aren't text. prettyconf decodes them as
+UTF-8, and ``config()`` raises an ``InvalidConfigurationFileError`` exception if
+that isn't possible.
 
 .. versionadded:: 4.1.0
 
@@ -267,12 +292,16 @@ the next lookup will read the source again:
 
     import datetime
 
-    vault = Loader(SecretsManagerSource("prod/app"), JsonFormat(), ttl=datetime.timedelta(minutes=5))
+    secrets = SecretLoader(AwsSecret("prod/app"), ttl=datetime.timedelta(minutes=5))
 
 This only makes a difference if you call ``config()`` while the application is
 running. If you store the value in a constant of your settings module, Python sets
 it when it imports the module and the loader can't update it later. If the source
 fails when the loader tries to read it again, ``config()`` raises the exception.
+If the file or the directory doesn't exist anymore, prettyconf skips the loader.
+
+``DirectorySource`` and ``Environment`` don't need a ``ttl``, since they always
+return the current value.
 
 Writing a format or a source
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -301,35 +330,42 @@ For example, say you want to read YAML files:
     config.loaders = [Loader(FileSource("config.yml"), YamlFormat())]
 
 You can also write a source to get your settings from somewhere else. The example
-below reads a secret from Google Cloud Secret Manager. Since this secret is a
-JSON object with several settings, we can reuse ``JsonFormat``:
+below reads a secret from HashiCorp Vault using the hvac_ library. Vault already
+returns the names and values of the settings, so we can reuse ``KeyValueFormat``:
 
 .. code-block:: python
 
-    from google.cloud import secretmanager
+    from collections.abc import Mapping
+    from typing import Any
+
+    import hvac
     from prettyconf import config
-    from prettyconf.formats import JsonFormat
+    from prettyconf.formats import KeyValueFormat
     from prettyconf.loaders import Environment, Loader
     from prettyconf.sources import AbstractSource
 
 
-    class GoogleSecretSource(AbstractSource[str]):
-        def __init__(self, name):
-            self.name = name
+    class VaultSecret(AbstractSource[Mapping[str, Any]]):
+        def __init__(self, path):
+            self.path = path
 
         def __str__(self):
-            return self.name
+            return self.path
 
-        def read(self) -> str:
-            client = secretmanager.SecretManagerServiceClient()
-            response = client.access_secret_version(name=self.name)
-            return response.payload.data.decode()
+        def read(self) -> Mapping[str, Any]:
+            client = hvac.Client()  # uses VAULT_ADDR and VAULT_TOKEN
+            response = client.secrets.kv.v2.read_secret_version(
+                path=self.path, raise_on_deleted_version=True
+            )
+            return response["data"]["data"]
 
 
-    secret = GoogleSecretSource("projects/my-project/secrets/app/versions/latest")
-    config.loaders = [Environment(), Loader(secret, JsonFormat())]
+    config.loaders = [Environment(), Loader(VaultSecret("app"), KeyValueFormat())]
 
     DATABASE_URL = config("DATABASE_URL", wrapper=config.secret)
+
+If your source returns text, like the ones in ``prettyconf.secrets``, you can use
+it with ``SecretLoader`` too.
 
 The type between brackets is the type of the content that the source returns and
 the format receives, so an ``AbstractSource[str]`` must be used with an
@@ -343,15 +379,18 @@ Some exceptions have a special meaning when you write a source or a format:
   skip the loader.
 * ``InvalidConfigurationFileError`` - raise it in the format when the content
   can't be parsed. The loader adds the name of the source to the message.
-* ``KeyError`` - be careful with this one in the ``read()`` method. If your code
-  raises it by accident, prettyconf will think that the loader doesn't have the
-  setting and will try the next one, hiding the error from you.
+* ``KeyError`` - be careful with this one in the ``read()`` and ``parse()`` methods
+  and in the function that creates the client. If your code raises it by accident,
+  prettyconf will think that the loader doesn't have the setting and will try the
+  next one, hiding the error from you.
 
 prettyconf doesn't handle any other exception. If a client library raises one
 because your credentials are wrong, for example, you will get it when you call
 ``config()``.
 
 .. versionadded:: 3.1.0
+
+.. _hvac: https://hvac.readthedocs.io/
 
 If a source and a format are not enough for what you need, you can extend
 :py:class:`AbstractConfigurationLoader<prettyconf.loaders.AbstractConfigurationLoader>`.

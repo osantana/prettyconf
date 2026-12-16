@@ -296,3 +296,26 @@ If you store your settings in AWS Secrets Manager, see :ref:`secrets-manager`.
     ``AWS_DEFAULT_REGION`` or in the AWS configuration files. This default was
     deprecated in 3.3.0. If you need this region, pass
     ``region_name='us-east-1'``.
+
+
+SecretLoader
+++++++++++++
+
+The ``SecretLoader`` loader gets configuration from a secret stored in AWS Secrets
+Manager, Google Secret Manager or Azure Key Vault. The secret must have a JSON
+object with your settings, unless you choose another format.
+
+.. code-block:: python
+
+    from prettyconf import config
+    from prettyconf.loaders import SecretLoader
+    from prettyconf.secrets.google import GoogleSecret
+
+
+    secret = GoogleSecret('projects/my-project/secrets/app/versions/latest')
+    config.loaders = [SecretLoader(secret)]
+    config('DEBUG')  # will look for a "DEBUG" key in the JSON object
+
+See :ref:`secrets-manager` for the other providers and their options.
+
+.. versionadded:: 4.1.0

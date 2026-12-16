@@ -28,6 +28,8 @@ requires-python = ">=3.13"
 
 [project.optional-dependencies]
 aws = ["boto3>=1.28.0,<2.0.0"]
+azure = ["azure-identity>=1.15.0,<2.0.0", "azure-keyvault-secrets>=4.7.0,<5.0.0"]
+google = ["google-cloud-secret-manager>=2.20.0,<3.0.0"]
 
 [dependency-groups]
 dev = [

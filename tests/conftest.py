@@ -11,7 +11,7 @@ from .factory import parser_factory
 
 collect_ignore = []
 if importlib.util.find_spec('botocore') is None:
-    collect_ignore.extend(['test_parameterstore.py', 'test_secretsmanager.py'])
+    collect_ignore.extend(['test_parameterstore.py', 'test_secrets_aws.py'])
 
 ENVFILE_CONTENT = """
 ENVFILE=Environment File Value
