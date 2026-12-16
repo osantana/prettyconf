@@ -49,8 +49,8 @@ class IniFormat(AbstractFormat[str]):
     def parse(self, content: str) -> Mapping[str, Any]:
         try:
             self.parser.read_string(content)
-        except ConfigParserError as ex:
-            raise InvalidConfigurationFileError('Invalid INI content') from ex
+        except ConfigParserError:
+            raise InvalidConfigurationFileError('Invalid INI content') from None
 
         if not self.parser.has_section(self.section):
             raise MissingSettingsSectionError(f'Missing [{self.section}] section')

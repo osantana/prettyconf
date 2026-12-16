@@ -1,5 +1,6 @@
 import warnings
 from collections.abc import Callable
+from configparser import InterpolationError
 from pathlib import Path
 from typing import TypeVar
 
@@ -98,7 +99,13 @@ class Loader(AbstractConfigurationLoader):
         if not self.check():
             raise KeyError(f'{item!r}')
 
-        return self._load()[self.var_format(item)]
+        name = self.var_format(item)
+        try:
+            return self._load()[name]
+        except InterpolationError:
+            raise InvalidConfigurationFileError(
+                f"Invalid '%' in the value of {name!r} in {self.source}. Write '%%' for a literal '%'"
+            ) from None
 
 
 class CommandLine(Loader):
@@ -268,18 +275,20 @@ class RecursiveSearch(AbstractConfigurationLoader):
         return config_files
 
     def _discover(self):
-        self._config_files = []
+        config_files = []
 
         path = Path(self.starting_path)
         root_path = Path(self.root_path)
         while True:
             if path.is_dir():
-                self._config_files += self._scan_path(path)
+                config_files += self._scan_path(path)
 
             if path == root_path:
                 break
 
             path = path.parent
+
+        self._config_files = config_files
 
     @property
     def config_files(self):

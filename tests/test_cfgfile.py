@@ -1,8 +1,10 @@
+import traceback
+
 import pytest
 
 from prettyconf import Configuration
 from prettyconf.exceptions import InvalidConfigurationFileError, MissingSettingsSectionError
-from prettyconf.loaders import IniFile
+from prettyconf.loaders import IniFile, RecursiveSearch
 
 
 def test_basic_config_object(inifile):
@@ -62,6 +64,32 @@ def test_fail_ini_file_that_does_not_parse(tmp_path, content):
 
     with pytest.raises(InvalidConfigurationFileError, match=r'settings\.ini'):
         return IniFile(inifile)['key']
+
+
+@pytest.mark.parametrize('content', ['super-secret\n', '[settings]\n= super-secret\n'])
+def test_ini_file_that_does_not_parse_is_not_in_the_traceback(tmp_path, content):
+    inifile = tmp_path / 'settings.ini'
+    inifile.write_text(content)
+
+    with pytest.raises(InvalidConfigurationFileError) as error:
+        IniFile(inifile)['key']
+
+    assert 'super-secret' not in ''.join(traceback.format_exception(error.value))
+
+
+@pytest.mark.parametrize('value', ['50%super-secret', '%(super-secret)s'])
+@pytest.mark.parametrize('loader_class', [IniFile, RecursiveSearch])
+def test_fail_invalid_percent_in_ini_file_without_leaking_the_value(tmp_path, loader_class, value):
+    inifile = tmp_path / 'settings.ini'
+    inifile.write_text(f'[settings]\npassword = {value}\nother = 1\n')
+    path = {IniFile: inifile, RecursiveSearch: tmp_path}[loader_class]
+    config = Configuration(loaders=[loader_class(path)])
+
+    with pytest.raises(InvalidConfigurationFileError, match=r"'password' in .*settings\.ini") as error:
+        config('password', default='fallback')
+
+    assert 'super-secret' not in ''.join(traceback.format_exception(error.value))
+    assert config('other') == '1'
 
 
 def test_invalid_ini_file_does_not_fall_back_to_the_default(files_path):

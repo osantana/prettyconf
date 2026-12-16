@@ -45,6 +45,8 @@ PARSED_VALUES = (
         'value',
         id='line-after-unbalanced-quote',
     ),
+    pytest.param('COMMENT=v  # it\'s a "test"', 'COMMENT', 'v', id='quotes-inside-comment'),
+    pytest.param('COMMENT=v  # it\'s "open\nAFTER=w', 'AFTER', 'w', id='line-after-quotes-inside-comment'),
 )
 
 SKIPPED_ENTRIES = (
