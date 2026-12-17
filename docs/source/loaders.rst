@@ -61,7 +61,7 @@ exists but isn't a text file, the loader raises an
     config('debug')  # will look for a `DEBUG` variable
 
 
-The file syntax follows the same rules a shell would apply:
+The syntax of the file is similar to the one used by a shell:
 
 .. code-block:: text
 
@@ -72,6 +72,12 @@ The file syntax follows the same rules a shell would apply:
     QUOTED="spam eggs"   # quotes preserve spaces and are stripped
     MULTILINE=first\
     second               # a trailing backslash continues the value
+
+If you also load this file in a shell, with ``source .env`` for example, be careful
+with the differences. ``EnvFile`` accepts spaces around the ``=`` and in values
+without quotes, but it doesn't expand variables like ``$HOME`` and doesn't support
+lines starting with ``export``. It also handles the backslash as an escape inside
+single quotes, while a shell keeps it in the value.
 
 .. versionchanged:: 3.0.0
     Comments and escaping used to be handled differently: any unquoted ``#``
@@ -181,7 +187,7 @@ it directly.
     It is important to note that this loader uses the glob module internally to
     discover ``.env`` and ``*.ini|*.cfg`` files.  This could be problematic if
     the project includes many files that are unrelated, like a ``pytest.ini``
-    file along side with a ``settings.ini``. An unexpected file could be found
+    file alongside a ``settings.ini``. An unexpected file could be found
     and be considered as the configuration to use.
 
 Consider the following file structure:
@@ -211,7 +217,7 @@ looking for configuration files at ``project/app``.
 
 By default, the loader will try to look for configuration files until it finds
 valid configuration files **or** it reaches ``root_path``. The ``root_path`` is
-set to the root directory ``/`` initialy.
+set to the root directory ``/`` initially.
 
 Consider the following file structure:
 

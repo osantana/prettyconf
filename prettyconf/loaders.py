@@ -157,7 +157,7 @@ class IniFile(Loader, AbstractConfigurationFileLoader):
 
 class Environment(Loader):
     """
-    Get's configuration from the environment, by inspecting ``os.environ``.
+    Gets configuration from the environment, by inspecting ``os.environ``.
     """
 
     def __init__(self, var_format=str.upper):

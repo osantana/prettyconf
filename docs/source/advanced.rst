@@ -3,10 +3,10 @@ Advanced Usage
 
 
 Most of the time you can use the ``prettyconf.config`` function to get your
-settings and use the ``prettyconf``'s standard behaviour. But some times
+settings and use the ``prettyconf``'s standard behaviour. But sometimes
 you need to change this behaviour.
 
-To make this changes possible you can always create your own
+To make these changes possible you can always create your own
 ``Configuration()`` instance and change its default behaviour:
 
 .. code-block:: python
@@ -374,9 +374,9 @@ the format receives, so an ``AbstractSource[str]`` must be used with an
 
 Some exceptions have a special meaning when you write a source or a format:
 
-* ``SourceNotFoundError`` - raise it in the source when the place it reads from
-  doesn't exist but that isn't a problem, like an optional file. prettyconf will
-  skip the loader.
+* ``SourceNotFoundError`` - raise it in the source when the place it reads from is
+  optional and doesn't exist, like a file that you only have on your development
+  machine. prettyconf will skip the loader.
 * ``InvalidConfigurationFileError`` - raise it in the format when the content
   can't be parsed. The loader adds the name of the source to the message.
 * ``KeyError`` - be careful with this one in the ``read()`` and ``parse()`` methods

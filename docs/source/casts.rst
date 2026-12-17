@@ -322,12 +322,12 @@ adds the name of the variable for you.
     ``config.tuple[...]`` and ``config.base64[...]``.
 
 
-Useful third-parties casts
-~~~~~~~~~~~~~~~~~~~~~~~~~~
+Useful third-party casts
+~~~~~~~~~~~~~~~~~~~~~~~~
 
 Django is a popular python web framework that imposes some structure on the way
 its settings are configured. Here are a few 3rd party casts that help you adapt
-strings into that inner structures:
+strings into those inner structures:
 
 * `dj-database-url`_ - Parses URLs like ``mysql://user:pass@server/db`` into
   Django ``DATABASES`` configuration format.
@@ -336,7 +336,7 @@ strings into that inner structures:
 * `dj-email-url`_ - Parses URLs like
   ``smtp://user@domain.com:pass@smtp.example.com:465/?ssl=True`` with
   parameters used in Django ``EMAIL_*`` configurations.
-* `dj-admins-setting`_ - Parses emails lists for the ``ADMINS`` configuration.
+* `dj-admins-setting`_ - Parses email lists for the ``ADMINS`` configuration.
 
 These libraries provide plain functions, so you need to write a small cast to use
 them:
