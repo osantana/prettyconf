@@ -10,7 +10,7 @@ FastAPI_ or a plain command line script.
 Motivation
 ++++++++++
 
-Configuration is just another API of you app, aimed for users who will install
+Configuration is just another API of your app, aimed for users who will install
 and run it, that allows them to *preset* the state of a program, without having
 to interact with it, only through static files or environment variables.
 

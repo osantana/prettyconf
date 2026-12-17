@@ -9,19 +9,19 @@ You can import and use ``prettyconf`` in your Python code:
 
     MY_CONFIG = config("PROJECT_MY_CONFIG")
 
-If ``PROJECT_MY_CONFIG`` is not defined in an environment variable neither in a
+If ``PROJECT_MY_CONFIG`` is not defined in an environment variable or in a
 ``.env`` (or ``*.cfg``) file, ``prettyconf`` will raise an
 ``UnknownConfigurationError`` exception.
-
-.. warning:: ``prettyconf`` looks for configuration files on the filesystem, so
-   it will not find files packed inside an archive, such as a zipapp or a
-   wheel that is never unpacked.
 
 In these cases you could define a default configuration value:
 
 .. code-block:: python
 
     MY_CONFIG = config("PROJECT_MY_CONFIG", default="default value")
+
+.. warning:: ``prettyconf`` looks for configuration files on the filesystem, so
+   it will not find files packed inside an archive, such as a zipapp or a
+   wheel that is never unpacked.
 
 You can also use the ``cast`` argument to convert a string value into
 a specific value type:
@@ -30,7 +30,7 @@ a specific value type:
 
     DEBUG = config("DEBUG", default=False, cast=config.boolean)
 
-The ``boolean`` cast converts strings values like ``On|Off``, ``1|0``,
+The ``boolean`` cast converts string values like ``On|Off``, ``1|0``,
 ``yes|no``, ``true|False`` into Python boolean ``True`` or ``False``.
 
 .. seealso::
@@ -154,18 +154,19 @@ convert the value instead of passing the result of ``config()`` to a function:
 
 You can find the code of ``DatabaseURL`` at :doc:`Casts<casts>`.
 
-For the same reason, a ``try`` statement around ``config()`` will not catch an
-``UnknownConfigurationError`` inside the block, and the setting will be reported as
-missing. Use the ``default`` argument for the settings that are optional.
+If your settings file has a ``try`` statement to handle an
+``UnknownConfigurationError``, it will not work inside the block. ``config()``
+returns ``None`` there instead of raising the exception, and the setting appears in
+the list of errors. Use the ``default`` argument for the settings that are optional.
 
-Only missing settings and values rejected by a cast are collected. If a loader
-fails, because a file is invalid or AWS rejected your credentials for example, the
-exception is raised immediately, since all the other settings would probably fail for
-the same reason. If there were errors before it, you will get them in a
+``collect_errors()`` only collects missing settings and values rejected by a cast. If
+a loader fails, for example because AWS rejected your credentials, ``config()``
+raises the exception immediately, since the next settings would probably fail for the
+same reason. If there were errors before it, you will get them in a
 ``ConfigurationGroupError`` with the failure of the loader as the cause.
 
-Threads started inside the block are not affected by it. ``config()`` raises an
-exception at the first error there, as usual.
+If you start a thread inside the block and call ``config()`` in it, you will get an
+exception at the first error, as usual.
 
 .. versionadded:: 4.2.0
 

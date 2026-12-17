@@ -8,9 +8,9 @@ Pretty Conf is a Python library created to make easy the separation of
 configuration and code following the recommendations of
 [12 Factor](https://12factor.net/)'s topic about configs.
 
-It is strongly inspired in
+It is strongly inspired by
 [python-decouple](https://github.com/henriquebastos/python-decouple) and both
-provides a similar API. It is framework agnostic and works the same way under
+provide a similar API. It is framework agnostic and works the same way under
 Django, Flask, FastAPI or a plain command line script.
 
 ## Installation

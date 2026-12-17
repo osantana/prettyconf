@@ -41,12 +41,12 @@ What is the difference between prettyconf and python-decouple_?
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 There is no substantial difference between both libraries. ``prettyconf`` is
-highly inspired in ``python-decouple`` and provides almost the same API.
+highly inspired by ``python-decouple`` and provides almost the same API.
 
 The implementation of ``prettyconf`` is more extensible and flexible to make
 behaviour configurations easier.
 
-You can use any of them. Both are good libraries and provides a similar set of
+You can use any of them. Both are good libraries and provide a similar set of
 features.
 
 .. _`python-decouple`: https://github.com/henriquebastos/python-decouple
@@ -85,7 +85,7 @@ environment variable. It is good for some tools that simply proxy the env to
 some other process, like docker-compose_ or pipenv_.
 
 On the other hand, prettyconf does not populate the ``os.environ`` dictionary,
-because it is designed to discover configuration from diferent sources, the
+because it is designed to discover configuration from different sources, the
 environment being just one of them.
 
 .. _`python-dotenv`: https://github.com/theskumar/python-dotenv
@@ -103,9 +103,10 @@ both in the same error.
 
 With prettyconf you call ``config()`` for each setting and get its value right
 away. You don't need to declare a class, so it is easy to use in a Django
-``settings.py`` or in any module with constants. The disadvantage is that
-``config()`` raises an exception for the first wrong setting, and you only find
-out about the next one after fixing it.
+``settings.py`` or in any module with constants. By default ``config()`` raises an
+exception for the first wrong setting, and you only find out about the next one
+after fixing it. To see all of them in the same error, put the calls inside a
+``collect_errors()`` block. See :ref:`collect-errors`.
 
 +----------------+----------------------------------+-------------------------------------+
 |                | prettyconf                       | pydantic-settings                   |
@@ -137,8 +138,9 @@ out about the next one after fixing it.
 Both libraries can read environment variables, ``.env``, JSON and TOML files,
 directories with one file per secret, command line arguments and the secret
 managers of AWS, Azure and Google Cloud. pydantic-settings also supports YAML
-files, while prettyconf supports ``.ini`` files and the AWS Parameter Store. If you need to read your settings from somewhere else, you can
-write your own source for prettyconf. See :ref:`writing-loaders`.
+files, while prettyconf supports ``.ini`` files and the AWS Parameter Store. If
+you need to read your settings from somewhere else, you can write your own source
+for prettyconf. See :ref:`writing-loaders`.
 
 If your project already uses pydantic, like every FastAPI_ project does,
 pydantic-settings is a good choice because you will have most of its dependencies

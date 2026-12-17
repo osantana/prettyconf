@@ -1,9 +1,9 @@
 Exceptions
 ----------
 
-Every exception raised by ``prettyconf`` lives in ``prettyconf.exceptions`` and
-inherits from ``ConfigurationError``, so a single ``except`` clause is enough to
-catch anything the library throws:
+When there is a problem with a setting or with a configuration file, ``prettyconf``
+raises one of the exceptions in ``prettyconf.exceptions``. They all inherit from
+``ConfigurationError``, so a single ``except`` clause is enough to catch them:
 
 .. code-block:: python
 
@@ -14,6 +14,12 @@ catch anything the library throws:
         DEBUG = config("DEBUG", cast=config.boolean)
     except ConfigurationError:
         DEBUG = False
+
+This clause doesn't catch mistakes in your code or in your installation. If you pass
+a cast that isn't an ``AbstractCast``, ``config()`` raises a ``TypeError``, and if you
+use a loader without installing its optional feature, you get a ``RuntimeError``. It
+doesn't catch the exceptions of the client libraries either, like the one ``boto3``
+raises when AWS rejects your credentials.
 
 When a cast rejects a value, the error message doesn't include it, because it may
 be a password or a private key and exceptions usually end up in the logs. You
@@ -62,9 +68,6 @@ setting is in its ``exceptions`` attribute, and you can handle them by type with
     except* UnknownConfigurationError as group:
         print(f"{len(group.exceptions)} settings are missing")
 
-.. versionadded:: 4.2.0
-    ``ConfigurationGroupError``.
-
 .. versionchanged:: 3.0.0
     These exceptions were renamed and now have an ``Error`` suffix. The old names
     (``ConfigurationException``, ``InvalidConfiguration``, ``InvalidPath``,
@@ -73,3 +76,6 @@ setting is in its ``exceptions`` attribute, and you can handle them by type with
 
 .. versionchanged:: 4.0.0
     The old names were removed. Use the ones with the ``Error`` suffix.
+
+.. versionadded:: 4.2.0
+    ``ConfigurationGroupError``.
